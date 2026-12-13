@@ -34,10 +34,10 @@ class GitTests(unittest.TestCase):
 
     def test_working_tree_and_index(self):
         staged = self.git("diff", "--cached")
-        self.assertIn("+[Input]\n+2+2", staged)
+        self.assertIn("+[Input]\n+2 + 2", staged)
         self.save(self.source.replace('"2", "+"', '"3", "+"'))
         diff = self.git("diff")
-        self.assertIn("-2+2\n+3+2", diff)
+        self.assertIn("-2 + 2\n+3 + 2", diff)
         self.assertNotIn("RowBox", diff)
         self.assertIn("RowBox", self.git("diff", "--no-textconv"))
         self.assertEqual(self.git("show", ":" + self.file.name), self.source)
@@ -61,7 +61,7 @@ class GitTests(unittest.TestCase):
         self.save("Notebook[{")
         self.assertIn("+Notebook[{", self.git("diff"))
 
-    def review(self, base, head, outputs="true"):
+    def review(self, base, head, outputs="true", exclude=""):
         report = self.repo / "notebooks.diff"
         summary = self.repo / "summary.md"
         summary.write_text("", encoding="utf-8")
@@ -72,6 +72,7 @@ class GitTests(unittest.TestCase):
             RUNNER_TEMP=str(self.repo),
             GITHUB_STEP_SUMMARY=str(summary),
             INCLUDE_OUTPUTS=outputs,
+            EXCLUDE=exclude,
         )
         subprocess.run(
             [sys.executable, "-I", ROOT / "scripts/review.py"], cwd=self.repo, env=env, check=True
@@ -101,6 +102,8 @@ class GitTests(unittest.TestCase):
         report, summary = self.review(base, head, "false")
         self.assertEqual(report, "")
         self.assertIn("No changes", summary)
+        report, _ = self.review(base, head, exclude="a *.nb")
+        self.assertEqual(report, "")
 
         self.save('Notebook[{Cell["' + "```" + "x" * 150000 + '", "Text"]}]')
         self.git("commit", "-qam", "long text")

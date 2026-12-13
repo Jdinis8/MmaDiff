@@ -74,3 +74,26 @@ class SyncTests(unittest.TestCase):
     def test_symlink(self):
         (self.root / "markdown").symlink_to(self.root, target_is_directory=True)
         self.assertIn("symbolic link", self.sync(False))
+
+    def test_custom_directory_and_exclusions(self):
+        other = self.root / "keep.nb"
+        other.write_text('Notebook[{Cell["Hi","Title"],Cell[BoxData["7"],"Output"]}]')
+        self.git("add", "keep.nb")
+        subprocess.run(
+            [
+                "mmadiff",
+                "sync",
+                "--output-dir",
+                "docs/notes",
+                "--exclude",
+                "my notes/*",
+                "--no-outputs",
+            ],
+            cwd=self.root,
+            check=True,
+            capture_output=True,
+        )
+        root = self.root / "docs" / "notes"
+        self.assertFalse((root / "my notes" / "orbit.md").exists())
+        self.assertNotIn("$$", (root / "keep.md").read_text(encoding="utf-8"))
+        self.assertFalse(self.md.exists())

@@ -32,7 +32,17 @@ def main() -> None:
     outputs = os.environ.get("INCLUDE_OUTPUTS", "true").lower()
     if outputs not in {"true", "false"}:
         raise SystemExit("include-outputs must be true or false")
-    driver = "mmadiff textconv" + (" --no-outputs" if outputs == "false" else "") + " --"
+    driver = "mmadiff textconv"
+    if outputs == "false":
+        driver += " --no-outputs"
+    if os.getenv("FINGERPRINTS", "true").lower() == "false":
+        driver += " --no-fingerprints"
+    driver += " --"
+    excluded = [
+        ":(exclude)" + pattern.strip()
+        for pattern in os.getenv("EXCLUDE", "").splitlines()
+        if pattern.strip()
+    ]
     attributes = Path(__file__).resolve().parents[1] / ".gitattributes"
     report = Path(os.environ["RUNNER_TEMP"]) / "notebooks.diff"
     with report.open("wb") as stream:
@@ -50,6 +60,7 @@ def main() -> None:
                 f"{base}...{head}",
                 "--",
                 "*.nb",
+                *excluded,
             ],
             stdout=stream,
             check=True,

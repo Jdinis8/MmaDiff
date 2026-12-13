@@ -21,3 +21,14 @@ jobs:
         with:
           python-version: "3.13"
       - uses: ./
+        if: github.repository == 'Jdinis8/MmaDiff'
+        with:
+          include-outputs: ${{ vars.MMADIFF_OUTPUTS || 'true' }}
+          fingerprints: ${{ vars.MMADIFF_FINGERPRINTS || 'true' }}
+          exclude: ${{ vars.MMADIFF_EXCLUDE }}
+      - uses: Jdinis8/MmaDiff@main
+        if: github.repository != 'Jdinis8/MmaDiff'
+        with:
+          include-outputs: ${{ vars.MMADIFF_OUTPUTS || 'true' }}
+          fingerprints: ${{ vars.MMADIFF_FINGERPRINTS || 'true' }}
+          exclude: ${{ vars.MMADIFF_EXCLUDE }}

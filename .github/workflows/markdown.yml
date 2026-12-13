@@ -5,6 +5,8 @@ on:
     branches-ignore: ["markdown", "mmadiff/**"]
     paths:
       - "**/*.nb"
+      - ".github/workflows/markdown.yml"
+      - "src/mmadiff/**"
   workflow_dispatch:
 
 permissions:
@@ -19,7 +21,7 @@ jobs:
     if: >-
       github.ref_type == 'branch' && !github.event.deleted &&
       github.ref_name != 'markdown' && !startsWith(github.ref_name, 'mmadiff/') &&
-      vars.MMADIFF_SYNC == 'true'
+      vars.MMADIFF_SYNC != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -30,10 +32,21 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install MmaDiff
-        run: python -m pip install .
+        env:
+          MMADIFF_REF: ${{ vars.MMADIFF_REF || 'main' }}
+        run: |
+          if [[ "${GITHUB_REPOSITORY,,}" == "jdinis8/mmadiff" ]]; then
+            python -m pip install .
+          else
+            python -m pip install "git+https://github.com/Jdinis8/MmaDiff.git@$MMADIFF_REF"
+          fi
       - name: Publish Markdown history
         shell: bash
         env:
+          MMADIFF_OUTPUT_DIR: ${{ vars.MMADIFF_OUTPUT_DIR }}
+          MMADIFF_EXCLUDE: ${{ vars.MMADIFF_EXCLUDE }}
+          MMADIFF_OUTPUTS: ${{ vars.MMADIFF_OUTPUTS }}
+          MMADIFF_FINGERPRINTS: ${{ vars.MMADIFF_FINGERPRINTS }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
@@ -45,6 +58,7 @@ jobs:
           source_sha=$(git rev-parse HEAD)
           marker="MmaDiff-Source: $GITHUB_REF_NAME"
           parents=()
+          previous=""
           existing=$(git ls-remote --heads origin "$ref")
           if [[ -n "$existing" ]]; then
             git fetch --no-tags --depth=1 origin "$ref"
@@ -56,26 +70,15 @@ jobs:
             parents=(-p "$previous")
           fi
 
-          mmadiff sync
-          # Build a new tree containing only the current notebooks' Markdown.
-          # The first commit has no parent. Later commits extend only the mirror.
-          tmp=$(mktemp -d)
-          trap 'rm -f "$tmp/index" "$tmp/notebooks"; rmdir "$tmp"' EXIT
-          git ls-files -z -- '*.nb' > "$tmp/notebooks"
-          export GIT_INDEX_FILE="$tmp/index"
-          git read-tree --empty
-          while IFS= read -r -d '' notebook; do
-            file="markdown/${notebook%.nb}.md"
-            blob=$(git hash-object -w --no-filters -- "$file")
-            git update-index --add --cacheinfo 100644 "$blob" "$file"
-          done < "$tmp/notebooks"
-          tree=$(git write-tree)
+          result=$(python -I -m mmadiff.mirror "$previous")
+          read -r tree key <<< "$result"
           if [[ -n "$existing" && "$tree" == "$(git rev-parse "$previous^{tree}")" ]]; then
-            echo "Markdown is unchanged."
+            echo "Markdown is unchanged." >> "$GITHUB_STEP_SUMMARY"
+            echo "[View latest Markdown commit]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$previous)" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           commit=$(git -c user.name="github-actions[bot]" \
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit-tree "$tree" "${parents[@]}" -m "Sync Markdown for $source_sha" -m "$marker")
+            commit-tree "$tree" "${parents[@]}" -m "Sync Markdown for $source_sha / $key" -m "$marker")
           git push origin "$commit:$ref"
           echo "[View Markdown changes]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$commit)" >> "$GITHUB_STEP_SUMMARY"

@@ -4,6 +4,12 @@ inputs:
   include-outputs:
     description: Include saved outputs, print cells and messages.
     default: "true"
+  fingerprints:
+    description: Use compact fingerprints for large graphics.
+    default: "true"
+  exclude:
+    description: Notebook paths or globs to omit, one per line.
+    default: ""
 runs:
   using: composite
   steps:
@@ -12,6 +18,8 @@ runs:
       env:
         BASE_SHA: ${{ github.event.pull_request.base.sha }}
         HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        FINGERPRINTS: ${{ inputs.fingerprints }}
+        EXCLUDE: ${{ inputs.exclude }}
         INCLUDE_OUTPUTS: ${{ inputs.include-outputs }}
       run: |
         python -m venv "$RUNNER_TEMP/mmadiff-env"

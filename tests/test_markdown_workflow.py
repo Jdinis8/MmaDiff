@@ -43,7 +43,7 @@ class PublishTests(unittest.TestCase):
         self.git("commit", "-qm", title)
         self.git("push", "-q", "origin", "HEAD")
 
-    def publish(self, success=True):
+    def publish(self, success=True, **settings):
         script = textwrap.dedent(WORKFLOW.read_text().split("        run: |\n")[-1])
         env = dict(
             os.environ,
@@ -53,6 +53,7 @@ class PublishTests(unittest.TestCase):
             GITHUB_REPOSITORY="example/repo",
             GITHUB_STEP_SUMMARY=str(self.root / "summary"),
             TMPDIR=str(self.root),
+            **settings,
         )
         result = subprocess.run(
             ["bash", "-c", script],
@@ -95,7 +96,61 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(self.remote_git("ls-tree", "-r", "markdown"), "")
         self.assertEqual(self.remote_git("rev-list", "--count", "markdown"), "2")
 
+    def test_graphics_diff_without_svg(self):
+        example = Path(__file__).parent / "notebooks" / "graphics.nb"
+        shutil.copy(example, self.repo / "my notes.nb")
+        self.git("commit", "-qam", "Add circle")
+        self.git("push", "-q", "origin", "HEAD")
+        self.publish()
+        path = "markdown/my notes.md"
+        self.assertEqual(self.remote_git("ls-tree", "-r", "--name-only", "markdown"), path)
+        before = self.remote_git("show", "markdown:" + path)
+        self.assertIn("GraphicsBox", before)
+        src = self.repo / "my notes.nb"
+        src.write_text(src.read_text().replace("0}, 1]", "0}, 2]"))
+        self.git("commit", "-qam", "Change radius")
+        self.git("push", "-q", "origin", "HEAD")
+        self.publish()
+        after = self.remote_git("show", "markdown:" + path)
+        self.assertNotEqual(before, after)
+        self.assertNotIn(".svg", after)
+
     def test_unrelated_destination(self):
         self.git("push", "-q", "origin", "HEAD:refs/heads/markdown")
         self.assertIn("Refusing to replace", self.publish(success=False))
         self.assertEqual(self.remote_git("rev-parse", "markdown"), self.git("rev-parse", "HEAD"))
+
+    def test_incremental_shallow_checkout(self):
+        other = self.repo / "other.nb"
+        other.write_text('Notebook[{Cell["Other", "Title"]}]', encoding="utf-8")
+        self.git("add", "other.nb")
+        self.save("First")
+        self.publish()
+        self.save("Second")
+        # Each Actions run starts from a fresh shallow checkout.
+        clone = self.root / "shallow"
+        self.git("clone", "-q", "--depth=1", "-b", "main", self.remote.as_uri(), str(clone))
+        self.repo = clone
+        self.publish()
+        self.assertIn("Converted 1 · Reused 1", (self.root / "summary").read_text())
+        self.assertIn("Other", self.remote_git("show", "markdown:markdown/other.md"))
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
+    def test_options_and_invalid_input(self):
+        example = Path(__file__).parent / "notebooks" / "basics.nb"
+        shutil.copy(example, self.repo / "other.nb")
+        self.git("add", "other.nb")
+        self.save("First")
+        self.publish()
+        self.publish(MMADIFF_OUTPUT_DIR="docs", MMADIFF_EXCLUDE="my *", MMADIFF_OUTPUTS="false")
+        self.assertEqual(
+            self.remote_git("ls-tree", "-r", "--name-only", "markdown"), "docs/other.md"
+        )
+        self.assertNotIn("$$", self.remote_git("show", "markdown:docs/other.md"))
+        before = self.remote_git("rev-parse", "markdown")
+        self.publish(success=False, MMADIFF_OUTPUT_DIR="../bad")
+        (self.repo / "other.nb").write_text("Notebook[", encoding="utf-8")
+        self.git("add", "other.nb")
+        self.save("Invalid")
+        self.assertIn("other.nb", self.publish(success=False))
+        self.assertEqual(self.remote_git("rev-parse", "markdown"), before)

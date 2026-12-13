@@ -24,24 +24,24 @@ _PAIRS = {"[": "]", "{": "}", "(": ")", "<|": "|>"}
 
 
 def _tokens(source: str) -> Iterator[tuple[str, int]]:
-    pos = 0
-    while pos < len(source):
-        match = _TOKEN.match(source, pos)
+    matches = _TOKEN.finditer(source)
+    while (match := next(matches, None)) is not None:
         token = match[0]
-        start, pos = pos, match.end()
         if token == "(*":
             depth = 1
-            for marker in _COMMENT.finditer(source, pos):
+            for marker in _COMMENT.finditer(source, match.end()):
                 depth += 1 if marker[0] == "(*" else -1
                 if depth == 0:
-                    pos = marker.end()
                     break
             else:
-                raise NotebookError(f"Unclosed comment at offset {start}")
-        elif token == '"':
-            raise NotebookError(f"Unclosed string at offset {start}")
-        elif not token.isspace() and token not in ("\\\n", "\\\r\n"):
-            yield token, start
+                raise NotebookError(f"Unclosed comment at offset {match.start()}")
+            # Restart after the comment. Its body may contain unmatched quotes.
+            matches = _TOKEN.finditer(source, marker.end())
+            continue
+        if token == '"':
+            raise NotebookError(f"Unclosed string at offset {match.start()}")
+        if not token.isspace() and token not in ("\\\n", "\\\r\n"):
+            yield token, match.start()
     yield "", len(source)
 
 
@@ -60,14 +60,15 @@ class _Cursor:
         """Consume one argument, ignoring commas inside balanced expressions."""
         start = end = self.pos
         stack = []
-        while self.token and (stack or self.token not in (",", "]")):
-            token = self.token
+        token, pos = self.token, self.pos
+        while token and (stack or token not in (",", "]")):
             if token in _PAIRS:
                 stack.append(_PAIRS[token])
-            elif token in _PAIRS.values() and (not stack or stack.pop() != token):
-                raise NotebookError(f"Unexpected {token!r} at offset {self.pos}")
-            end = self.pos + len(token)
-            self.take(token)
+            elif token in ("]", "}", ")", "|>") and (not stack or stack.pop() != token):
+                raise NotebookError(f"Unexpected {token!r} at offset {pos}")
+            end = pos + len(token)
+            token, pos = next(self.tokens)
+        self.token, self.pos = token, pos
         if stack or start == end:
             raise NotebookError(f"Incomplete argument at offset {self.pos}")
         return self.source[start:end]
