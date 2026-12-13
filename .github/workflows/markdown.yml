@@ -1,0 +1,42 @@
+name: Sync notebook Markdown
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "**/*.nb"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: notebook-markdown-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.ref_type == 'branch' && !github.event.deleted && vars.MMADIFF_SYNC == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install MmaDiff
+        run: python -m pip install .
+      - name: Regenerate Markdown and publish changes
+        shell: bash
+        run: |
+          mmadiff sync
+          if [[ -z "$(git status --porcelain -- markdown/)" ]]; then
+            exit 0
+          fi
+          git add -A -- markdown/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Sync notebook Markdown for $(git rev-parse --short HEAD)"
+          git push origin "HEAD:$GITHUB_REF"
