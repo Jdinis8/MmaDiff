@@ -1,8 +1,9 @@
 # MmaDiff
 
 MmaDiff turns Mathematica notebooks into Markdown you can review on GitHub.
-Push changes to `research/orbit.nb` and GitHub Actions updates
-`markdown/research/orbit.md` in a separate commit on the same branch.
+Push `research/orbit.nb` to your default branch and GitHub Actions updates
+`markdown/research/orbit.md` on a separate **`markdown` branch**.
+Your source branch stays untouched. No extra pull or merge is needed.
 
 ## Enable automatic Markdown in your repository
 
@@ -26,20 +27,35 @@ You only need **one workflow file**. No local installation or Mathematica licens
 
 4. On GitHub, open **Settings → Secrets and variables → Actions → Variables**.
    Click **New repository variable**, name it `MMADIFF_SYNC` and set it to `true`.
-5. For existing notebooks, go to **Actions → Sync notebook Markdown → Run workflow**
-   and run it once on your default branch.
+5. Open **Actions → Sync notebook Markdown → Run workflow** and select
+   your default branch. This creates the `markdown` branch and saves the
+   first snapshot. If you skip this step, the first push changing a notebook
+   establishes the baseline.
 
-**After setup**, commit and push your `.nb` edits as usual. Each push with notebook
-changes triggers one sync. Open the bot's commit on GitHub to see the Markdown
-diff, then run `git pull --ff-only` locally to pick up the generated files.
+## View a notebook diff
 
-## Sync options and branch permissions
+Push your next notebook edit as usual. Open **View Markdown changes** in the
+workflow run summary, or switch to `markdown` on GitHub and open its latest
+commit. For one file, open the generated `.md` file and select **History**.
 
-The job needs permission to push to the branch. It never force-pushes.
-If branch protection blocks a push, run `mmadiff sync` at the repository
-root and include the generated files in your own pull request. After a bot
-commit, pull the updated branch before your next push. Set `MMADIFF_SYNC`
-to `false` to disable automatic writes. The PR review workflow stays read-only.
+The first snapshot contains only generated Markdown. Later runs update the
+same paths, including renames and deletions. A push with several commits
+produces one combined diff. Unchanged Markdown produces no new commit.
+Each generated commit names the source commit it represents.
+
+## Branches and permissions
+
+- The default branch publishes to `markdown`. Other branches have independent
+  histories. For example, `topic/orbits` publishes to `mmadiff/topic/orbits`.
+- Reserve `markdown` and `mmadiff/*` for the workflow. It needs permission to
+  create and push to these branches. It refuses to replace unrelated history
+  and never force-pushes. Set `MMADIFF_SYNC` to `false` to disable publishing.
+- **Upgrading from same-branch sync?** Replace your workflow with the new
+  copy, keeping the MmaDiff installation line from step 2. Run it once to
+  initialize the mirror. Existing Markdown on your source branch stays in
+  place until you choose to remove it.
+
+## Local conversion with `mmadiff sync`
 
 The local command reads working copies of tracked notebooks, includes saved
 outputs and leaves staging and committing to you. Add new notebooks to Git
