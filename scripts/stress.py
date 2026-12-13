@@ -15,7 +15,6 @@ from pathlib import Path
 from mmadiff.notebook import Cell, parse_notebook
 from mmadiff.render import to_diff, to_markdown
 
-
 # Match constructors, not package functions like FlattenRowBox or BlockGridBox.
 BOXES = re.compile(r"\b(?:RowBox|GridBox)\s*\[")
 
@@ -102,7 +101,7 @@ def check(path, *, edits=False):
         omitted = sum(s in ("Output", "Print", "Message") for s in styles)
         verify(filtered["omitted"] == omitted, "output filter mismatch")
         verify(row["outline"] is not False, "saved outline disagrees with cell order or styles")
-    except Exception as exc:
+    except (OSError, ValueError, RecursionError) as exc:
         row["error"] = f"{type(exc).__name__}: {exc}"
     row["seconds"] = round(time.perf_counter() - started, 3)
     return row
