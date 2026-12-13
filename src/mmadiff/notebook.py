@@ -18,7 +18,7 @@ class NotebookError(ValueError):
 
 
 # Strings and nested comments can contain arbitrary delimiters.
-_TOKEN = re.compile(r'\(\*|"[^"\\]*(?:\\.[^"\\]*)*"|\\\r?\n|\s+|[a-zA-Z0-9$]+|<\||\|>|.', re.S)
+_TOKEN = re.compile(r'\(\*|"[^"\\]*(?:\\.[^"\\]*)*"|\\\r?\n|\s+|[a-zA-Z0-9$]+|<\||\|>|.', re.DOTALL)
 _COMMENT = re.compile(r"\(\*|\*\)")
 _PAIRS = {"[": "]", "{": "}", "(": ")", "<|": "|>"}
 

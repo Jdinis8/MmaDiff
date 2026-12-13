@@ -25,7 +25,9 @@ class SyncTests(unittest.TestCase):
         return subprocess.check_output(["git", *args], cwd=self.root)
 
     def sync(self, success=True):
-        result = subprocess.run(["mmadiff", "sync"], cwd=self.root, capture_output=True, text=True)
+        result = subprocess.run(
+            ["mmadiff", "sync"], cwd=self.root, check=False, capture_output=True, text=True
+        )
         self.assertEqual(result.returncode, 0 if success else 2, result.stderr)
         return result.stdout if success else result.stderr
 

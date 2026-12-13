@@ -24,14 +24,14 @@ class NotebookTests(unittest.TestCase):
     def test_strings_graphics_and_outline(self):
         cells = read_notebook(EXAMPLES / "graphics.nb")
         self.assertEqual(len(cells), 4)
-        self.assertIn(r'\"Cell[ ]\"', cells[1].content)
+        self.assertIn(r"\"Cell[ ]\"", cells[1].content)
         self.assertIn("GraphicsBox", cells[-1].content)
 
     def test_ignores_nested_comments_and_stylesheets(self):
-        source = r'''(* outer (* ] *) *)
+        source = r"""(* outer (* ] *) *)
         Notebook[{Cell["(* ] *)", \
         "Text"], Cell["x", CellTags -> "test"]},
-        StyleDefinitions -> Notebook[{Cell["ignored"]}]]'''
+        StyleDefinitions -> Notebook[{Cell["ignored"]}]]"""
         self.assertEqual(
             parse_notebook(source), [Cell((1,), "Text", '"(* ] *)"'), Cell((2,), None, '"x"')]
         )
@@ -61,7 +61,9 @@ class NotebookTests(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout)[2]["path"], [3, 1])
 
     def test_cli_error(self):
-        result = subprocess.run(["mmadiff", "inspect", __file__], capture_output=True, text=True)
+        result = subprocess.run(
+            ["mmadiff", "inspect", __file__], check=False, capture_output=True, text=True
+        )
         self.assertEqual(result.returncode, 2)
         self.assertIn("Expected 'Notebook'", result.stderr)
         self.assertNotIn("Traceback", result.stderr)

@@ -55,7 +55,12 @@ class PublishTests(unittest.TestCase):
             TMPDIR=str(self.root),
         )
         result = subprocess.run(
-            ["bash", "-c", script], cwd=self.repo, env=env, capture_output=True, text=True
+            ["bash", "-c", script],
+            cwd=self.repo,
+            env=env,
+            check=False,
+            capture_output=True,
+            text=True,
         )
         self.assertEqual(result.returncode == 0, success, result.stderr)
         return result.stderr

@@ -20,6 +20,6 @@ class CommandTests(unittest.TestCase):
         self.assertIn("--version", result.stdout)
 
     def test_unknown_command_fails(self):
-        result = subprocess.run(["mmadiff", "unknown"], capture_output=True, text=True)
+        result = subprocess.run(["mmadiff", "unknown"], check=False, capture_output=True, text=True)
         self.assertEqual(result.returncode, 2)
         self.assertIn("unknown", result.stderr)

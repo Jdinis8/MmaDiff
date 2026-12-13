@@ -2,7 +2,7 @@ name: Sync notebook Markdown
 
 on:
   push:
-    branches: ["**"]
+    branches-ignore: ["markdown", "mmadiff/**"]
     paths:
       - "**/*.nb"
   workflow_dispatch:
@@ -16,7 +16,10 @@ concurrency:
 
 jobs:
   sync:
-    if: github.ref_type == 'branch' && !github.event.deleted && vars.MMADIFF_SYNC == 'true'
+    if: >-
+      github.ref_type == 'branch' && !github.event.deleted &&
+      github.ref_name != 'markdown' && !startsWith(github.ref_name, 'mmadiff/') &&
+      vars.MMADIFF_SYNC == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -28,15 +31,51 @@ jobs:
           python-version: "3.13"
       - name: Install MmaDiff
         run: python -m pip install .
-      - name: Regenerate Markdown and publish changes
+      - name: Publish Markdown history
         shell: bash
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
+          set -euo pipefail
+          target="mmadiff/$GITHUB_REF_NAME"
+          if [[ "$GITHUB_REF_NAME" == "$DEFAULT_BRANCH" ]]; then
+            target=markdown
+          fi
+          ref="refs/heads/$target"
+          source_sha=$(git rev-parse HEAD)
+          marker="MmaDiff-Source: $GITHUB_REF_NAME"
+          parents=()
+          existing=$(git ls-remote --heads origin "$ref")
+          if [[ -n "$existing" ]]; then
+            git fetch --no-tags --depth=1 origin "$ref"
+            previous=$(git rev-parse FETCH_HEAD)
+            if [[ "$(git log -1 --format=%b "$previous")" != "$marker" ]]; then
+              echo "Refusing to replace an unrelated branch: $target" >&2
+              exit 1
+            fi
+            parents=(-p "$previous")
+          fi
+
           mmadiff sync
-          if [[ -z "$(git status --porcelain -- markdown/)" ]]; then
+          # Build a new tree containing only the current notebooks' Markdown.
+          # The first commit has no parent. Later commits extend only the mirror.
+          tmp=$(mktemp -d)
+          trap 'rm -f "$tmp/index" "$tmp/notebooks"; rmdir "$tmp"' EXIT
+          git ls-files -z -- '*.nb' > "$tmp/notebooks"
+          export GIT_INDEX_FILE="$tmp/index"
+          git read-tree --empty
+          while IFS= read -r -d '' notebook; do
+            file="markdown/${notebook%.nb}.md"
+            blob=$(git hash-object -w --no-filters -- "$file")
+            git update-index --add --cacheinfo 100644 "$blob" "$file"
+          done < "$tmp/notebooks"
+          tree=$(git write-tree)
+          if [[ -n "$existing" && "$tree" == "$(git rev-parse "$previous^{tree}")" ]]; then
+            echo "Markdown is unchanged."
             exit 0
           fi
-          git add -A -- markdown/
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Sync notebook Markdown for $(git rev-parse --short HEAD)"
-          git push origin "HEAD:$GITHUB_REF"
+          commit=$(git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit-tree "$tree" "${parents[@]}" -m "Sync Markdown for $source_sha" -m "$marker")
+          git push origin "$commit:$ref"
+          echo "[View Markdown changes]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$commit)" >> "$GITHUB_STEP_SUMMARY"
