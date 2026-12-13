@@ -1,28 +1,39 @@
 # MmaDiff
 
-MmaDiff aims to turn Mathematica notebooks into readable Markdown for Git review,
-without installing Mathematica or evaluating notebook code.
+MmaDiff turns Mathematica notebooks into Markdown you can review on GitHub.
+Push changes to `research/orbit.nb` and GitHub Actions updates
+`markdown/research/orbit.md` in a separate commit on the same branch.
 
-This preview exports text-format notebooks as Markdown, including saved formulas.
-It works offline with Python 3.10 or later and the standard library.
+## Enable automatic Markdown in your repository
 
-## Keep Markdown copies in GitHub
+You only need **one workflow file**. No local installation or Mathematica license is required.
 
-The optional [Markdown sync workflow](.github/workflows/markdown.yml) mirrors
-tracked notebooks into `markdown/`. For example, `research/orbit.nb` produces
-`markdown/research/orbit.md`. Each push that changes notebooks updates those
-same paths in a follow-up commit on the pushed branch. Open that commit for
-the Markdown diff, or review the Markdown files in a pull request's **Files
-changed** tab. A push with multiple commits produces one combined update.
+1. Copy [markdown.yml](.github/workflows/markdown.yml) to
+   `.github/workflows/markdown.yml` in your notebook repository.
+2. In that copy, replace `run: python -m pip install .` with this line, keeping the indentation.
 
-1. Push the workflow and package to GitHub. In a different repository, copy
-   the workflow and replace `python -m pip install .` with
-   `python -m pip install "git+https://github.com/Jdinis8/MmaDiff.git@COMMIT_SHA"`,
-   using a published MmaDiff commit you have reviewed.
-2. Under **Settings → Secrets and variables → Actions → Variables**, create
-   a repository variable named `MMADIFF_SYNC` with the value `true`.
-3. For an initial import, open **Actions → Sync notebook Markdown → Run workflow**
-   and choose a branch. Later pushes touching `.nb` files sync automatically.
+   ```yaml
+   run: python -m pip install "git+https://github.com/Jdinis8/MmaDiff.git@22139d9b12a16a292e7560639bd899be4e0e0660"
+   ```
+
+3. Commit the workflow and push it to your default branch.
+
+   ```sh
+   git add .github/workflows/markdown.yml
+   git commit -m "Enable Markdown sync for Mathematica notebooks"
+   git push
+   ```
+
+4. On GitHub, open **Settings → Secrets and variables → Actions → Variables**.
+   Click **New repository variable**, name it `MMADIFF_SYNC` and set it to `true`.
+5. For existing notebooks, go to **Actions → Sync notebook Markdown → Run workflow**
+   and run it once on your default branch.
+
+**After setup**, commit and push your `.nb` edits as usual. Each push with notebook
+changes triggers one sync. Open the bot's commit on GitHub to see the Markdown
+diff, then run `git pull --ff-only` locally to pick up the generated files.
+
+## Sync options and branch permissions
 
 The job needs permission to push to the branch. It never force-pushes.
 If branch protection blocks a push, run `mmadiff sync` at the repository
