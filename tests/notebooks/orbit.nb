@@ -1,0 +1,17 @@
+Notebook[{
+  Cell[CellGroupData[{
+    Cell["Keplerian orbits", "Title"],
+    Cell[CellGroupData[{
+      Cell["Radial motion", "Section"],
+      Cell[TextData[{"The eccentric anomaly is ", Cell[BoxData["u"]], "."}], "Text"],
+      Cell[BoxData[RowBox[{"r", "=", RowBox[{"a", " ",
+        RowBox[{"(", RowBox[{"1", "-", RowBox[{"e", " ",
+          RowBox[{"Cos", "[", "u", "]"}]}]}], ")"}]}]}]], "Input"]
+    }, Open]],
+    Cell[CellGroupData[{
+      Cell["Mean motion", "Section"],
+      Cell[BoxData[RowBox[{"n", "=", SqrtBox[FractionBox[
+        RowBox[{"G", " ", "M"}], SuperscriptBox["a", "3"]]]}]], "Input"]
+    }, Closed]]
+  }, Open]]
+}]

@@ -1,0 +1,9 @@
+(* Content-type: application/vnd.wolfram.mathematica *)
+Notebook[{
+  Cell["A first calculation", "Title"],
+  Cell["Try changing 2 to 3 and compare the saved result.", "Text"],
+  Cell[CellGroupData[{
+    Cell[BoxData[RowBox[{"2", "+", "2"}]], "Input", CellLabel -> "In[1]:="],
+    Cell[BoxData["4"], "Output", CellLabel -> "Out[1]="]
+  }, Open]]
+}, StyleDefinitions -> "Default.nb"]

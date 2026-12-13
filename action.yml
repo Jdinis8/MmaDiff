@@ -1,0 +1,27 @@
+name: MmaDiff notebook review
+description: Show Mathematica notebook changes in a pull request workflow summary.
+inputs:
+  include-outputs:
+    description: Include saved outputs, print cells and messages.
+    default: "true"
+runs:
+  using: composite
+  steps:
+    - name: Generate notebook diff
+      shell: bash
+      env:
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        INCLUDE_OUTPUTS: ${{ inputs.include-outputs }}
+      run: |
+        python -m venv "$RUNNER_TEMP/mmadiff-env"
+        source "$RUNNER_TEMP/mmadiff-env/bin/activate"
+        python -m pip install --no-deps "$GITHUB_ACTION_PATH"
+        python -I "$GITHUB_ACTION_PATH/scripts/review.py"
+    - name: Save full notebook diff
+      uses: actions/upload-artifact@v7
+      with:
+        name: notebook-review
+        path: ${{ runner.temp }}/notebooks.diff
+        retention-days: 7
+        if-no-files-found: error

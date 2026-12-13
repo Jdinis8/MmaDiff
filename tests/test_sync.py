@@ -1,0 +1,74 @@
+"""Check mirror updates in a disposable Git working tree."""
+
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+
+@unittest.skipUnless(shutil.which("git"), "Git is required for sync")
+class SyncTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.git("init", "-q")
+        self.src = self.root / "my notes" / "orbit.nb"
+        self.src.parent.mkdir()
+        self.src.write_text('Notebook[{Cell["First", "Title"]}]', encoding="utf-8")
+        self.git("add", ".")
+        self.md = self.root / "markdown" / "my notes" / "orbit.md"
+
+    def git(self, *args):
+        return subprocess.check_output(["git", *args], cwd=self.root)
+
+    def sync(self, success=True):
+        result = subprocess.run(["mmadiff", "sync"], cwd=self.root, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0 if success else 2, result.stderr)
+        return result.stdout if success else result.stderr
+
+    def test_mirror(self):
+        other = self.root / "orbit.nb"
+        other.write_text('Notebook[{Cell["Other", "Title"]}]', encoding="utf-8")
+        self.sync()
+        copy = self.root / "markdown" / "orbit.md"
+        self.assertFalse(copy.exists())
+        self.assertIn("# First", self.md.read_text(encoding="utf-8"))
+        self.assertEqual(self.git("ls-files", "markdown"), b"")
+        self.git("add", ".")
+        self.sync()
+        self.assertIn("# Other", copy.read_text(encoding="utf-8"))
+        self.assertIn("changed: 0", self.sync())
+        self.src.write_text('Notebook[{Cell["Second", "Title"]}]', encoding="utf-8")
+        self.sync()
+        self.assertIn("# Second", self.md.read_text(encoding="utf-8"))
+        self.git("mv", "my notes/orbit.nb", "renamed.nb")
+        self.sync()
+        self.assertFalse(self.md.exists())
+        renamed = self.root / "markdown" / "renamed.md"
+        self.assertTrue(renamed.exists())
+        self.git("add", ".")
+        self.git("rm", "-f", "renamed.nb")
+        self.sync()
+        self.assertFalse(renamed.exists())
+        self.assertTrue(copy.exists())
+
+    def test_handwritten_markdown(self):
+        self.md.parent.mkdir(parents=True)
+        self.md.write_text("Keep me", encoding="utf-8")
+        self.assertIn("Refusing to overwrite", self.sync(False))
+        self.assertEqual(self.md.read_text(encoding="utf-8"), "Keep me")
+
+    def test_invalid_input_preserves_previous_copy(self):
+        self.sync()
+        original = self.md.read_bytes()
+        self.src.write_text("Notebook[{", encoding="utf-8")
+        self.sync(False)
+        self.assertEqual(original, self.md.read_bytes())
+
+    @unittest.skipIf(os.name == "nt", "Windows symlinks may require additional privileges")
+    def test_symlink(self):
+        (self.root / "markdown").symlink_to(self.root, target_is_directory=True)
+        self.assertIn("symbolic link", self.sync(False))

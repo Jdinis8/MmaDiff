@@ -1,0 +1,12 @@
+Notebook[{
+  Cell["A saved graphic", "Title"],
+  Cell["The word \"Cell[ ]\" here is just text.", "Text"],
+  Cell[CellGroupData[{
+    Cell[BoxData[RowBox[{"Graphics", "[", RowBox[{"Circle", "[", "]"}], "]"}]], "Input"],
+    Cell[BoxData[GraphicsBox[CircleBox[{0, 0}, 1]]], "Output"]
+  }, Open]]
+}]
+(* Internal cache information *)
+(* NotebookFileOutline
+Notebook[{Cell[0, 0, 0, 0, 0, "Title"]}]
+*)
