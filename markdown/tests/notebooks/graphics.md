@@ -9,7 +9,3 @@ Graphics[Circle[]]
 ```
 
 **GraphicsBox · SHA-256 237a755a026c9444**
-
-```wolfram
-BoxData[GraphicsBox[CircleBox[{0, 0}, 1]]]
-```
