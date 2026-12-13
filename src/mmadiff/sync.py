@@ -63,6 +63,9 @@ def _write(files: dict[Path, bytes], obsolete: set[Path]) -> int:
 def export(cells, dest: Path, *, graphics: bool, **options) -> None:
     if dest.suffix != ".md":
         raise ValueError("Output path must end in .md")
+    # Explicit output directories may use aliases such as /var on macOS.
+    # Leave each filename unresolved so _write still rejects file symlinks.
+    dest = dest.parent.resolve() / dest.name
     files = {}
     text = to_markdown(
         cells,

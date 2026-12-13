@@ -1,3 +1,4 @@
+import os
 import subprocess
 import tempfile
 import unittest
@@ -47,6 +48,29 @@ class GraphicsTests(unittest.TestCase):
                 )
                 self.assertIn(source, text)
                 self.assertFalse(assets)
+
+    @unittest.skipIf(os.name == "nt", "Creating symlinks may require Windows privileges")
+    def test_export_through_directory_alias(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            actual = root / "private" / "var"
+            actual.mkdir(parents=True)
+            (root / "var").symlink_to(actual, target_is_directory=True)
+            out = root / "var" / "folders" / "plot.md"
+            cmd = ["mmadiff", "convert", EXAMPLE, "--graphics", "-o", out]
+            subprocess.run(cmd, check=True)
+            self.assertTrue((actual / "folders" / "plot.md").is_file())
+            svg = actual / "folders" / "plot.figure-3.2.svg"
+            self.assertTrue(svg.is_file())
+            for file in (out, svg):
+                with self.subTest(file=file):
+                    file.unlink()
+                    file.symlink_to(root / "outside")
+                    result = subprocess.run(cmd, check=False, capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 2)
+                    self.assertIn("symbolic link", result.stderr)
+                    self.assertFalse((root / "outside").exists())
+                    file.unlink()
 
     def test_export(self):
         with tempfile.TemporaryDirectory() as tmp:
