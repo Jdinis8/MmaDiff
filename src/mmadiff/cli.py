@@ -14,7 +14,7 @@ from .render import to_diff, to_markdown
 from .sync import export, sync
 
 
-def _textconv(path: Path, include_outputs: bool, fingerprints: bool) -> None:
+def _textconv(path: Path, include_outputs: bool, fingerprints: bool, show_raw: bool) -> None:
     """Git supplies a working file or a temporary blob, possibly without a suffix."""
     raw = path.read_bytes()
     try:
@@ -24,9 +24,9 @@ def _textconv(path: Path, include_outputs: bool, fingerprints: bool) -> None:
         sys.stdout.buffer.write(raw)
     else:
         sys.stdout.buffer.write(
-            to_diff(cells, include_outputs=include_outputs, fingerprints=fingerprints).encode(
-                "utf-8"
-            )
+            to_diff(
+                cells, include_outputs=include_outputs, fingerprints=fingerprints, raw=show_raw
+            ).encode("utf-8")
         )
 
 
@@ -55,6 +55,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     textconv.add_argument("notebook", help="Path supplied by Git")
     for command in (convert, mirror, textconv):
         command.add_argument(
+            "--raw", action="store_true", help="Show source for unsupported cells and graphics"
+        )
+        command.add_argument(
             "--no-fingerprints",
             action="store_true",
             help="Keep full graphic source instead of hashes",
@@ -70,6 +73,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         try:
             changed = sync(
                 output=args.output_dir,
+                raw=args.raw,
                 exclude=args.exclude,
                 include_outputs=not args.no_outputs,
                 fingerprints=not args.no_fingerprints,
@@ -83,7 +87,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     try:
         if args.command == "textconv":
-            _textconv(Path(args.notebook), not args.no_outputs, not args.no_fingerprints)
+            _textconv(Path(args.notebook), not args.no_outputs, not args.no_fingerprints, args.raw)
             return 0
         cells = read_notebook(args.notebook)
         if args.command == "convert":
@@ -93,6 +97,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "include_outputs": not args.no_outputs,
                 "fingerprints": not args.no_fingerprints,
                 "report": report,
+                "raw": args.raw,
             }
             if args.output:
                 export(cells, args.output, graphics=args.graphics, **options)

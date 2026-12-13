@@ -123,7 +123,7 @@ def main():
     tree, key, converted, reused, fallbacks = result
     with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as summary:
         print(
-            f"Converted {converted} · Reused {reused} · Raw cells in new conversions {fallbacks}\n",
+            f"Converted {converted} · Reused {reused} · Fallback cells in new conversions {fallbacks}\n",
             file=summary,
         )
     print(tree, key)

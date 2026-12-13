@@ -77,7 +77,9 @@ def export(cells, dest: Path, *, graphics: bool, **options) -> None:
     _write(files, set())
 
 
-def sync(*, output="markdown", exclude=(), include_outputs=True, fingerprints=True) -> int:
+def sync(
+    *, output="markdown", exclude=(), include_outputs=True, fingerprints=True, raw=False
+) -> int:
     """Run at the repository root. Leave staging and committing to the caller."""
     if subprocess.check_output(["git", "rev-parse", "--show-prefix"]).strip():
         raise ValueError("Run sync from the repository root")
@@ -91,7 +93,10 @@ def sync(*, output="markdown", exclude=(), include_outputs=True, fingerprints=Tr
         dest = root / src.with_suffix(".md")
         try:
             text = to_markdown(
-                read_notebook(src), include_outputs=include_outputs, fingerprints=fingerprints
+                read_notebook(src),
+                include_outputs=include_outputs,
+                fingerprints=fingerprints,
+                raw=raw,
             )
         except (ValueError, OSError) as exc:
             raise ValueError(f"{src}: {exc}") from exc

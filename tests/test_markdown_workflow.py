@@ -105,7 +105,8 @@ class PublishTests(unittest.TestCase):
         path = "markdown/my notes.md"
         self.assertEqual(self.remote_git("ls-tree", "-r", "--name-only", "markdown"), path)
         before = self.remote_git("show", "markdown:" + path)
-        self.assertIn("GraphicsBox", before)
+        self.assertIn("SHA-256", before)
+        self.assertNotIn("CircleBox[", before)
         src = self.repo / "my notes.nb"
         src.write_text(src.read_text().replace("0}, 1]", "0}, 2]"))
         self.git("commit", "-qam", "Change radius")

@@ -7,6 +7,10 @@ Your source branch stays untouched. No extra pull or merge is needed.
 
 ## Enable automatic Markdown in your repository
 
+Before you start, make sure GitHub Actions is enabled for your repository
+and the workflow has permission to create and push to the generated branch
+(`markdown` for your default branch or `mmadiff/<branch>` for other branches).
+
 Copy [markdown.yml](.github/workflows/markdown.yml) to
 `.github/workflows/markdown.yml` in your notebook repository. Push it unchanged
 to your default branch. No local install, commit ID or repository variable is required.
@@ -19,8 +23,7 @@ git push
 
 GitHub Actions creates the `markdown` branch with your existing notebooks.
 Check **Actions → Sync notebook Markdown** for the first run. If upgrading,
-replace the old workflow with the new file. The workflow needs write access
-to the destination branch. It never force-pushes.
+replace the old workflow with the new file. The workflow never force-pushes.
 
 ## View a notebook diff
 
@@ -140,7 +143,8 @@ For a review focused on inputs and prose, use
 This hides Output, Print and Message cells.
 
 The display omits options (including initialization flags), group state and
-some formatting. Unsupported boxes retain their source. If the notebook
+some formatting. Unsupported cells show a short fingerprint, so editing their
+contents remains visible and inserting a cell leaves later labels alone. If the notebook
 cannot be parsed, the driver passes the original file through. Git still
 stores the original notebook and may report changes even when the displayed
 diff is empty. Use the raw view to audit all changes or create a patch.
@@ -185,9 +189,31 @@ The converter handles headings, text, inline math, rows, fractions, square
 roots, superscripts, subscripts and overscripts. It reconstructs the displayed
 notation for review. It does not evaluate expressions or guarantee executable
 code. For supported xAct tensors, the converter checks upper and lower index
-positions against the stored expression. Expand **Wolfram expression** under a
-rendered formula to review the underlying symbols or `SeriesData`. Unsupported
-formulas retain their source. Use `inspect --json` for the full cell contents.
+positions against the stored expression when the slots are available. It handles
+common spinor indices, contractions, derivative displays and xPert labels.
+Long rows break at operators or argument boundaries so edits to individual
+terms are easier to find in Git.
+
+### Review unsupported expressions
+
+By default the Markdown branch and local commands summarize unsupported cells
+with a short SHA-256 fingerprint. When possible, a plain expression accompanies
+a formula that could not be typeset. A Markdown comment records a fingerprint
+of the stored meaning for interpreted formulas, so a change behind an identical
+display remains visible in the source diff.
+
+Use `--raw` to include fallback source, graphics and the underlying Wolfram
+expressions for interpreted formulas in Markdown. For example, use
+
+```sh
+mmadiff convert notebook.nb --raw -o review.md
+mmadiff textconv --raw notebook.nb
+mmadiff sync --raw
+```
+
+Use `inspect --json` for the original content of every cell. A changed fingerprint
+signals a difference in source, which can include formatting. The first sync
+after a converter update may change files even when their notebooks are unchanged.
 
 ### Check conversion coverage
 
@@ -196,8 +222,8 @@ mmadiff convert tests/notebooks/orbit.nb --report -o orbit.md 2> report.json
 ```
 
 The JSON report goes to standard error. It counts all cells, omitted cells,
-graphics and rendered cells (including fingerprints), and lists each raw
-fallback by path, style and reason. Interactive controls stay as raw source.
+graphics and rendered cells (including fingerprints), and lists each cell
+fallback by path, style and reason. Interactive controls are summarized by default.
 The counts measure formatting coverage, not algebraic equivalence.
 
 The formatter handles ordinary arithmetic precedence, explicit line breaks,
@@ -213,7 +239,7 @@ or `git diff --no-textconv` to audit the full notebook, including options.
 Git diffs and the Markdown branch show a short SHA-256 fingerprint of each
 saved graphics output. A change to the underlying expression, including
 formatting or compressed data, changes its fingerprint even if the image
-looks identical. Short expressions also appear in full. This requires no
+looks identical. Use `--no-fingerprints` to show full graphics source. The default requires no
 image rendering and adds no SVG files to the branch.
 
 ### Export 2D graphics locally
@@ -262,6 +288,8 @@ for cell in read_notebook("tests/notebooks/orbit.nb"):
 The reader recognizes `Notebook[{...}]`, `Cell[...]` and grouped cells. It checks
 structural delimiters and treats cell expressions as source text. It does
 not validate Wolfram Language semantics or run any code from the notebook.
+
+See the [stress-test results](docs/stress-results.md) to repeat the checks on local notebooks.
 
 ## License
 

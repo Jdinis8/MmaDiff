@@ -41,8 +41,10 @@ class RenderTests(unittest.TestCase):
     def test_preserves_unknown_nested_boxes(self):
         raw = 'BoxData[RowBox[{"x", "+", InterpretationBox["a", hidden]}]]'
         result = to_markdown([Cell((2, 1), "Output", raw)])
-        self.assertIn("Cell 2.1", result)
-        self.assertIn(raw, result)
+        self.assertNotIn("Cell 2.1", result)
+        self.assertIn("SHA-256", result)
+        self.assertNotIn(raw, result)
+        self.assertIn(raw, to_markdown([Cell((2, 1), "Output", raw)], raw=True))
 
     def test_fences_and_text(self):
         cells = [Cell((1,), "Input", '"```"'), Cell((2,), "Text", '"<b>text</b>"')]
@@ -52,7 +54,8 @@ class RenderTests(unittest.TestCase):
 
     def test_graphics(self):
         cells = read_notebook(EXAMPLES / "graphics.nb")
-        self.assertIn(cells[-1].content, to_markdown(cells))
+        self.assertNotIn(cells[-1].content, to_markdown(cells))
+        self.assertIn(cells[-1].content, to_markdown(cells, raw=True))
         self.assertNotIn("GraphicsBox", to_markdown(cells, include_outputs=False))
 
     def test_convert_cli(self):
@@ -73,16 +76,18 @@ class RenderTests(unittest.TestCase):
         cell = Cell((1,), "Output", source)
         text = to_markdown([cell])
         self.assertIn(r"\epsilon {}^{a}{}_{b}{}^{c}", text)
-        self.assertIn("epsilon[a,-b,c]", text)
+        self.assertIn("epsilon[a,-b,c]", to_markdown([cell], raw=True))
         self.assertIn("epsilon[a,-b,c]", to_diff([cell]))
         mismatch = Cell((1,), "Output", source.replace("-b", "b"))
-        self.assertIn("raw source", to_markdown([mismatch]))
+        self.assertIn("inconsistent tensor index", to_markdown([mismatch]))
 
     def test_series_display_and_meaning(self):
         raw = 'BoxData[InterpretationBox[RowBox[{"1","+","x"}],SeriesData[x,0,{1,1},0,2,1]]]'
         text = to_markdown([Cell((1,), "Output", raw)])
         self.assertIn("$$\n1+x\n$$", text)
-        self.assertIn("SeriesData[x,0,{1,1},0,2,1]", text)
+        self.assertIn(
+            "SeriesData[x,0,{1,1},0,2,1]", to_markdown([Cell((1,), "Output", raw)], raw=True)
+        )
 
     def test_large_graphics_fingerprint(self):
         def graphic(radius):
@@ -95,3 +100,36 @@ class RenderTests(unittest.TestCase):
             self.assertNotEqual(render(graphic(1)), render(graphic(2)))
             self.assertIn("Graphics3DBox", render(graphic(1)))
             self.assertLess(len(render(graphic(1))), 100)
+
+    def test_component_slots(self):
+        raw = r"""BoxData[InterpretationBox[StyleBox[GridBox[{
+            {"g",StyleBox[GridBox[{{"i"," "},{" ","2"}}]]}
+        }]], metric[{i,spher},{2,-spher}]]]"""
+        cell = Cell((1,), "Output", raw)
+        self.assertIn("g{}^{i}{}_{2}", to_markdown([cell]))
+        self.assertIn("metric[{i,spher},{2,-spher}]", to_markdown([cell], raw=True))
+        bad = Cell((1,), "Output", raw.replace("-spher", "spher"))
+        self.assertIn("inconsistent tensor index", to_markdown([bad]))
+
+    def test_prime_and_styled_letters(self):
+        raw = r"""BoxData[RowBox[{"\[Sqrt]",
+          SuperscriptBox["\[ScriptCapitalL]","\[Prime]",MultilineFunction->None]}]]"""
+        cell = Cell((1,), "Output", raw)
+        self.assertIn(r"\sqrt{{\mathcal{L}}^{\prime }}", to_markdown([cell]))
+        self.assertIn(r"\[ScriptCapitalL]'", to_diff([cell]))
+
+    def test_tensor_inside_derivative(self):
+        raw = r"""BoxData[InterpretationBox[StyleBox[RowBox[{
+            SubscriptBox["\[Del]","a"],
+            GridBox[{{"A",StyleBox[GridBox[{{" "},{"b"}}]]}}]}]],CD[-a][A[-b]]]]"""
+        result = to_markdown([Cell((1,), "Output", raw)])
+        self.assertIn(r"{\nabla }_{a}A{}_{b}", result)
+        self.assertNotIn("matrix", result)
+
+    def test_shortened_output(self):
+        source = 'BoxData[TemplateBox[<|"stored"->False|>,"OutputSizeLimitTemplate"]]'
+        cell = Cell((1,), "Output", source)
+        result = to_markdown([cell])
+        self.assertIn("Mathematica shortened this output", result)
+        self.assertNotIn(source, result)
+        self.assertIn(source, to_markdown([cell], raw=True))

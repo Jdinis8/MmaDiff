@@ -57,6 +57,7 @@ def power(a, b):
 def row(parts):
     if len(parts) < 2:
         return parts[0] if parts else ""
+    breaks = _breaks(parts)
     out = []
     depth = 0
     strength = _ATOM
@@ -86,6 +87,35 @@ def row(parts):
             out.append(_operand(part, minimum))
         else:
             out.append(part)
+        if i in breaks:
+            out[-1] = out[-1].rstrip() + "\n" + "  " * (depth + 1)
         if part in ("[", "{", "("):
             depth += 1
     return _Expression("".join(out), strength)
+
+
+def _breaks(parts):
+    """Only break at actual RowBox operators, never inside strings or numbers."""
+    if sum(map(len, parts)) < 88 or any("\n" in part for part in parts):
+        return set()
+    candidates = []
+    depth = 0
+    for i, part in enumerate(parts[:-1]):
+        if part in ("[", "(", "{", r"\{"):
+            depth += 1
+        elif part in ("]", ")", "}", r"\}"):
+            depth = max(0, depth - 1)
+        elif part in (";", ",", "+", "-") and i:
+            if parts[i - 1] in _LEVEL or parts[i - 1] in ("(", "[", "{", r"\{"):
+                continue
+            candidates.append((depth, i))
+    if not candidates:
+        return set()
+    min_depth = min(candidates)[0]
+    return {i for level, i in candidates if level == min_depth}
+
+
+def math_row(parts):
+    # Newlines in TeX source isolate terms in a Git diff without changing the formula.
+    breaks = _breaks(parts)
+    return "".join(part + ("\n" if i in breaks else "") for i, part in enumerate(parts))

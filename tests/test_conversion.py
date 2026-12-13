@@ -62,7 +62,10 @@ class ConversionTests(unittest.TestCase):
                 text=True,
             )
             report = json.loads(result.stderr)
-            self.assertIn(source, result.stdout)
+            self.assertNotIn(source, result.stdout)
+            self.assertIn("SHA-256", result.stdout)
+            raw = subprocess.check_output(["mmadiff", "convert", path, "--raw"], text=True)
+            self.assertIn(source, raw)
             self.assertEqual(report["total"], 3)
             self.assertEqual(report["omitted"], 1)
             self.assertEqual(report["rendered"], 1)
@@ -72,5 +75,6 @@ class ConversionTests(unittest.TestCase):
         for body in ('GridBox[{{"a"},{"b","c"}}]', 'DynamicModuleBox[{}, "value"]'):
             source = f"BoxData[{body}]"
             result = to_markdown([Cell((1,), "Output", source)])
-            self.assertIn("raw source", result)
-            self.assertIn(source, result)
+            self.assertIn("SHA-256", result)
+            self.assertNotIn(source, result)
+            self.assertIn(source, to_markdown([Cell((1,), "Output", source)], raw=True))

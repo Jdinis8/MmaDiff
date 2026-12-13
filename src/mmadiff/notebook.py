@@ -18,7 +18,10 @@ class NotebookError(ValueError):
 
 
 # Strings and nested comments can contain arbitrary delimiters.
-_TOKEN = re.compile(r'\(\*|"[^"\\]*(?:\\.[^"\\]*)*"|\\\r?\n|\s+|[a-zA-Z0-9$]+|<\||\|>|.', re.DOTALL)
+_TOKEN = re.compile(
+    r'\\[()]|\(\*|"[^"\\]*(?:\\.[^"\\]*)*"|\\\r?\n|\s+|[a-zA-Z0-9$]+|<\||\|>|.', re.DOTALL
+)
+_BOX_TOKEN = re.compile(r'\\[()]|"[^"\\]*(?:\\.[^"\\]*)*"|\\.', re.DOTALL)
 _COMMENT = re.compile(r"\(\*|\*\)")
 _PAIRS = {"[": "]", "{": "}", "(": ")", "<|": "|>"}
 
@@ -27,6 +30,22 @@ def _tokens(source: str) -> Iterator[tuple[str, int]]:
     matches = _TOKEN.finditer(source)
     while (match := next(matches, None)) is not None:
         token = match[0]
+        # Literal boxes can show unmatched delimiters or a star after an opening
+        # parenthesis. Only escaped parentheses delimit nested boxes.
+        if token == r"\(":
+            depth = 1
+            for part in _BOX_TOKEN.finditer(source, match.end()):
+                if part[0] == r"\(":
+                    depth += 1
+                elif part[0] == r"\)":
+                    depth -= 1
+                    if depth == 0:
+                        break
+            else:
+                raise NotebookError(f"Unclosed literal box at offset {match.start()}")
+            yield source[match.start() : part.end()], match.start()
+            matches = _TOKEN.finditer(source, part.end())
+            continue
         if token == "(*":
             depth = 1
             for marker in _COMMENT.finditer(source, match.end()):
@@ -73,12 +92,14 @@ class _Cursor:
             raise NotebookError(f"Incomplete argument at offset {self.pos}")
         return self.source[start:end]
 
-    def finish(self):
+    def finish(self) -> int:
         """Skip any remaining arguments, such as window and style options."""
         while self.token == ",":
             self.take(",")
             self.argument()
+        end = self.pos + 1
         self.take("]")
+        return end
 
 
 class _Reader(_Cursor):
@@ -91,23 +112,16 @@ class _Reader(_Cursor):
         index = 1
         while self.token != "}":
             path = (*parent, index)
-            self.take("Cell")
-            self.take("[")
-            if self.token == "CellGroupData":
-                self.take("CellGroupData")
+            if self.token == "TemplateSlot":
+                # Keep the entire placeholder, including its unevaluated default cells.
+                start = self.pos
+                self.take("TemplateSlot")
                 self.take("[")
-                self.cell_list(path)
-                self.finish()
+                self.argument()
+                end = self.finish()
+                self.cells.append(Cell(path, None, self.source[start:end]))
             else:
-                content = self.argument()
-                style = None
-                if self.token == ",":
-                    self.take(",")
-                    first = self.token
-                    if self.argument() == first and first.startswith('"'):
-                        style = first[1:-1]
-                self.cells.append(Cell(path, style, content))
-            self.finish()
+                self.cell(path)
             if self.token != "}":
                 self.take(",")
                 if self.token == "}":
@@ -115,9 +129,30 @@ class _Reader(_Cursor):
                 index += 1
         self.take("}")
 
+    def cell(self, path: tuple[int, ...]):
+        self.take("Cell")
+        self.take("[")
+        if self.token == "CellGroupData":
+            self.take("CellGroupData")
+            self.take("[")
+            self.cell_list(path)
+            self.finish()
+        else:
+            content = self.argument()
+            style = None
+            if self.token == ",":
+                self.take(",")
+                first = self.token
+                if self.argument() == first and first.startswith('"'):
+                    style = first[1:-1]
+            self.cells.append(Cell(path, style, content))
+        self.finish()
+
 
 def parse_notebook(source: str) -> list[Cell]:
     """Extract document cells in order, with one-based paths through groups."""
+    if "\r" in source:
+        source = source.replace("\r\n", "\n").replace("\r", "\n")
     reader = _Reader(source)
     reader.take("Notebook")
     reader.take("[")

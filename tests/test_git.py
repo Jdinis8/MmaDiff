@@ -55,6 +55,9 @@ class GitTests(unittest.TestCase):
 
     def test_unknown_boxes_are_visible(self):
         self.save(self.source.replace('BoxData["4"]', 'BoxData[UnknownBox["x"]]'))
+        self.assertIn("SHA-256", self.git("diff"))
+        self.assertNotIn("BoxData", self.git("diff"))
+        self.git("config", "diff.mmadiff.textconv", "mmadiff textconv --raw --")
         self.assertIn('+BoxData[UnknownBox["x"]]', self.git("diff"))
 
     def test_incomplete_notebook(self):

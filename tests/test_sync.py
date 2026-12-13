@@ -31,6 +31,17 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0 if success else 2, result.stderr)
         return result.stdout if success else result.stderr
 
+    def test_raw_source_is_opt_in(self):
+        self.src.write_text('Notebook[{Cell[BoxData[UnknownBox["x"]],"Input"]}]', encoding="utf-8")
+        self.sync()
+        compact = self.md.read_text(encoding="utf-8")
+        self.assertIn("SHA-256", compact)
+        self.assertNotIn("UnknownBox[", compact)
+        subprocess.check_output(["mmadiff", "sync", "--raw"], cwd=self.root)
+        self.assertIn("UnknownBox[", self.md.read_text(encoding="utf-8"))
+        self.sync()
+        self.assertEqual(self.md.read_text(encoding="utf-8"), compact)
+
     def test_mirror(self):
         other = self.root / "orbit.nb"
         other.write_text('Notebook[{Cell["Other", "Title"]}]', encoding="utf-8")
