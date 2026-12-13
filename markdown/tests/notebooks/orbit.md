@@ -7,11 +7,11 @@
 The eccentric anomaly is $u$.
 
 ```wolfram
-r=a (1-e Cos[u])
+r = a (1 - e Cos[u])
 ```
 
 ## Mean motion
 
 ```wolfram
-n=Sqrt[((G M)/(((a)^(3))))]
+n = Sqrt[G M / a^3]
 ```

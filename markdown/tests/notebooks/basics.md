@@ -5,7 +5,7 @@
 Try changing 2 to 3 and compare the saved result.
 
 ```wolfram
-2+2
+2 + 2
 ```
 
 $$

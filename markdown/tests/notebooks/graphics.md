@@ -8,7 +8,7 @@ The word "Cell\[ \]" here is just text.
 Graphics[Circle[]]
 ```
 
-**Cell 3.2 · raw source** (unsupported box GraphicsBox)
+**GraphicsBox · SHA-256 237a755a026c9444**
 
 ```wolfram
 BoxData[GraphicsBox[CircleBox[{0, 0}, 1]]]
