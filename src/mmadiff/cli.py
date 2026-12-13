@@ -88,12 +88,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         cells = read_notebook(args.notebook)
         if args.command == "convert":
             report = {} if args.report else None
-            options = dict(
-                math_inputs=args.math_inputs,
-                include_outputs=not args.no_outputs,
-                fingerprints=not args.no_fingerprints,
-                report=report,
-            )
+            options = {
+                "math_inputs": args.math_inputs,
+                "include_outputs": not args.no_outputs,
+                "fingerprints": not args.no_fingerprints,
+                "report": report,
+            }
             if args.output:
                 export(cells, args.output, graphics=args.graphics, **options)
             else:
