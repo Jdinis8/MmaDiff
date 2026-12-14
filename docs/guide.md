@@ -3,35 +3,43 @@
 ## Project preferences
 
 All settings are optional. Create `.mmadiff.toml` in the working tree root to share
-preferences across local review, Markdown conversion and the GitHub workflows.
+preferences across local review, conversion and the GitHub workflows.
 Commit it to apply it on GitHub. These are the defaults.
 
 ```toml
 include_outputs = true
-include_messages = true
-include_print = true
+include_messages = false
+include_print = false
 graphics = "fingerprint"
 math_inputs = false
 ```
 
-For quieter reviews, set `include_print` and `include_messages` to `false`.
+To include diagnostics, set `include_print` and `include_messages` to `true`.
 Setting `include_outputs = false` hides all three saved output styles.
 Use `graphics = "source"` to see graphics definitions. The `math_inputs` option
 only affects Markdown. Local commands use the current working tree's settings
 even for historical comparisons. Explicit command-line switches override the
-file. The Markdown workflow also accepts repository variables, which take
+file. The export workflow also accepts repository variables, which take
 precedence over the corresponding file settings.
+
+## GitHub exports
+
+The workflow writes plain text to `text/` by default. Change the existing
+`MMADIFF_MARKDOWN` line under `env` in `.github/workflows/markdown.yml`
+to `MMADIFF_MARKDOWN: "true"` to add `markdown/` copies. The branch keeps
+earlier commits when you switch formats. The Actions preview compares only
+`.txt` files. A single push with several commits produces a combined diff.
 
 ## Optional settings
 
 On GitHub, open **Settings → Secrets and variables → Actions → Variables**.
-After changing a variable, run **Actions → Sync notebook Markdown → Run workflow**
+After changing a variable, run **Actions → Sync notebook diffs → Run workflow**
 to apply it without editing a notebook.
 
 | Repository variable | Default | Effect |
 |---|---|---|
 | `MMADIFF_SYNC` | `true` | Set to `false` to pause publishing. |
-| `MMADIFF_OUTPUT_DIR` | `markdown` | Relative folder on the generated branch, e.g. `docs/notes`. |
+| `MMADIFF_OUTPUT_DIR` | unset | Override the default folders with one relative directory for both formats, e.g. `docs/notes`. |
 | `MMADIFF_EXCLUDE` | empty | Skip repository-relative paths or globs, one per line, e.g. `archive/*`. |
 | `MMADIFF_OUTPUTS` | `true` | Set to `false` to omit Output, Print and Message cells. |
 | `MMADIFF_FINGERPRINTS` | `true` | Set to `false` for full graphics source instead of compact hashes. |
@@ -46,7 +54,7 @@ these destinations for generated files. The workflow refuses to replace
 unrelated history. It never writes to the source branch.
 
 Each run compares notebook blob IDs against the last published source commit.
-Unchanged files reuse their Markdown, including across renames. The converter
+Unchanged files reuse their exports, including across renames. The converter
 rebuilds when its code or settings change or the old source tree is unavailable.
 The run summary shows how many conversions were reused. A malformed notebook
 stops publication and leaves the previous snapshot in place.
@@ -55,14 +63,16 @@ stops publication and leaves the previous snapshot in place.
 
 ```sh
 mmadiff sync
+mmadiff sync --markdown
 mmadiff sync --output-dir docs/notes --exclude 'archive/*' --no-outputs
 ```
 
+Local sync updates only the requested formats. Use `--markdown` to keep both in sync.
 Repeat `--exclude` for multiple patterns. Local sync reads working copies of tracked notebooks, includes saved
 outputs and leaves staging and committing to you. Add new notebooks to Git
 before running it. Edit the notebook as the source of truth. Generated files
 carry a marker so sync can update them and remove obsolete tracked copies
-after renames or deletions. It refuses to replace unmarked Markdown files.
+after renames or deletions. It refuses to replace unmarked files.
 
 ## Review a pull request on GitHub
 
@@ -154,10 +164,12 @@ From the repository root, try the following commands after installation.
 
 ```sh
 mmadiff convert tests/notebooks/basics.nb
-mmadiff convert tests/notebooks/orbit.nb --math-inputs > orbit.md
+mmadiff convert tests/notebooks/orbit.nb -o orbit.txt
+mmadiff convert tests/notebooks/orbit.nb --markdown --math-inputs > orbit.md
 mmadiff convert tests/notebooks/graphics.nb --no-outputs
 ```
 
+Text is the default. Choose Markdown with `--markdown` or an explicit `-o FILE.md`.
 Open `orbit.md` in a Markdown viewer with LaTeX support. The mean motion
 equation should appear as
 
@@ -165,7 +177,7 @@ $$
 n=\sqrt{\frac{G\,M}{{a}^{3}}}
 $$
 
-By default, inputs appear in Wolfram code blocks and saved formulas appear
+In Markdown, inputs appear in Wolfram code blocks and saved formulas appear
 as display math. Use `--math-inputs` for mathematical input cells and
 `--no-outputs` to omit Output, Message and Print cells. The equivalent Python is
 
@@ -188,7 +200,7 @@ terms are easier to find in Git.
 
 ### Review unsupported expressions
 
-By default the Markdown branch and local commands summarize unsupported cells
+By default the generated branch and local commands summarize unsupported cells
 with a short SHA-256 fingerprint. When possible, a plain expression accompanies
 a formula that could not be typeset. A Markdown comment records a fingerprint
 of the stored meaning for interpreted formulas, so a change behind an identical
@@ -228,7 +240,7 @@ or `git diff --no-textconv` to audit the full notebook, including options.
 
 ### Review graphics changes
 
-Git diffs and the Markdown branch show a short SHA-256 fingerprint of each
+Git diffs and the generated branch show a short SHA-256 fingerprint of each
 saved graphics output. A change to the underlying expression, including
 formatting or compressed data, changes its fingerprint even if the image
 looks identical. Use `--no-fingerprints` to show full graphics source. The default requires no
@@ -243,7 +255,7 @@ mmadiff convert tests/notebooks/graphics.nb --graphics -o graphics.md
 Open `graphics.md` in a Markdown viewer. The saved circle is linked from
 `graphics.figure-3.2.svg` beside it. Keep both files together. Expand
 **Graphics source** to inspect the original expression when reviewing a diff.
-The `--graphics` flag requires `-o` so the converter knows where to save figures.
+The `--graphics` flag requires `-o FILE.md` so the converter knows where to save figures.
 
 Supported drawings use numeric coordinates, circles, disks, points, lines,
 rectangles, polygons, RGB colors and gray levels. The preview fits the drawing

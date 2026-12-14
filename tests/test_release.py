@@ -116,7 +116,7 @@ class ReleaseTests(unittest.TestCase):
             encoding="utf-8",
         )
         self.commit()
-        self.call("mmadiff", "sync")
+        self.call("mmadiff", "sync", "--markdown")
         md = (self.root / "markdown/equations/a file.md").read_text(encoding="utf-8")
         self.assertIn("{x}^{2}", md)
         for text in [md, self.call("mmadiff", "diff"), self.call("mmadiff", "convert", self.src)]:

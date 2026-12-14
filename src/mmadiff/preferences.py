@@ -1,11 +1,11 @@
-"""Optional display settings, shared by the Git driver and Markdown exporters."""
+"""Optional display settings, shared by the Git driver and notebook exporters."""
 
 from pathlib import Path
 
 _DEFAULTS = {
     "include_outputs": True,
-    "include_print": True,
-    "include_messages": True,
+    "include_print": False,
+    "include_messages": False,
     "graphics": "fingerprint",
     "math_inputs": False,
 }

@@ -1,4 +1,4 @@
-"""Build a Markdown-only Git tree from committed notebook blobs, one at a time."""
+"""Build a text-first Git tree from committed notebook blobs, one at a time."""
 
 import hashlib
 import os
@@ -11,8 +11,7 @@ from pathlib import Path
 from .notebook import parse_notebook
 from .preferences import preferences
 from .preview import preview
-from .render import to_markdown
-from .sync import MARKER, excluded, output_dir
+from .sync import MARKER, destinations, excluded, render_file
 
 
 def _git(*args, data=None, env=None):
@@ -39,11 +38,11 @@ def _key(settings):
     return digest.hexdigest()
 
 
-def _cached(previous, key, root):
+def _cached(previous, key, roots):
     if not previous:
         return {}
     title = _git("log", "-1", "--format=%s", previous).decode().strip()
-    match = re.fullmatch(r"Sync Markdown for ([0-9a-f]{40}) / ([0-9a-f]{64})", title)
+    match = re.fullmatch(r"Sync notebooks for ([0-9a-f]{40}) / ([0-9a-f]{64})", title)
     if not match or match[2] != key:
         return {}
     source = match[1]
@@ -58,44 +57,53 @@ def _cached(previous, key, root):
         )
         if fetch.returncode:
             return {}
-    outputs = _files(previous, b".md")
+    outputs = _files(previous, (b".txt", b".md"))
     result = {}
     for name, oid in _files(source, b".nb").items():
-        dest = (root / Path(name).with_suffix(".md")).as_posix()
-        if dest in outputs:
-            result[oid] = outputs[dest]
+        paths = _paths(name, roots)
+        if all(path in outputs for path in paths.values()):
+            result[oid] = {ext: outputs[path] for ext, path in paths.items()}
     return result
 
 
-def _convert(name, oid, options):
+def _paths(name, roots):
+    return {ext: (root / Path(name).with_suffix(ext)).as_posix() for ext, root in roots.items()}
+
+
+def _convert(name, oid, options, roots):
     raw = _git("cat-file", "blob", oid)
     try:
         cells = parse_notebook(raw.decode("utf-8-sig"))
         del raw
         report = {}
-        text = to_markdown(cells, report=report, **options)
+        blobs = {}
+        for ext in roots:
+            text = render_file(cells, ext, report=report if ext == ".txt" else None, **options)
+            data = text.encode("utf-8")
+            if ext == ".md":
+                data = MARKER + data
+            blobs[ext] = _git("hash-object", "-w", "--stdin", data=data).decode().strip()
     except ValueError as exc:
         raise ValueError(f"{name}: {exc}") from exc
-    blob = _git("hash-object", "-w", "--stdin", data=MARKER + text.encode("utf-8"))
-    return blob.decode().strip(), len(report["fallbacks"])
+    return blobs, len(report["fallbacks"])
 
 
-def build_tree(previous, root, exclude, options):
-    key = _key((root.as_posix(), exclude, options))
-    cache = _cached(previous, key, root)
+def build_tree(previous, roots, exclude, options):
+    key = _key((roots, exclude, options))
+    cache = _cached(previous, key, roots)
     index = bytearray()
     converted = reused = fallbacks = 0
     for name, oid in _files("HEAD", b".nb").items():
         if excluded(name, exclude):
             continue
-        dest = (root / Path(name).with_suffix(".md")).as_posix()
         if oid in cache:
             reused += 1
         else:
-            cache[oid], count = _convert(name, oid, options)
+            cache[oid], count = _convert(name, oid, options, roots)
             fallbacks += count
             converted += 1
-        index.extend(f"100644 {cache[oid]}\t".encode() + os.fsencode(dest) + b"\0")
+        for ext, dest in _paths(name, roots).items():
+            index.extend(f"100644 {cache[oid][ext]}\t".encode() + os.fsencode(dest) + b"\0")
 
     # Batch all paths into a disposable index. Never check out the mirror or
     # stage the user's changes. Removed and excluded notebooks drop out here.
@@ -107,15 +115,15 @@ def build_tree(previous, root, exclude, options):
     return tree, key, converted, reused, fallbacks
 
 
-def _flag(name):
-    value = (os.environ.get(name) or "true").lower()
+def _flag(name, default="true"):
+    value = (os.environ.get(name) or default).lower()
     if value not in ("true", "false"):
         raise ValueError(f"{name} must be true or false")
     return value == "true"
 
 
 def main():
-    root = output_dir(os.environ.get("MMADIFF_OUTPUT_DIR") or "markdown")
+    roots = destinations(os.environ.get("MMADIFF_OUTPUT_DIR"), _flag("MMADIFF_MARKDOWN", "false"))
     patterns = [p.strip() for p in os.getenv("MMADIFF_EXCLUDE", "").splitlines() if p.strip()]
     options = preferences()
     for key, variable in (
@@ -124,7 +132,7 @@ def main():
     ):
         if os.environ.get(variable):
             options[key] = _flag(variable)
-    result = build_tree(sys.argv[1], root, patterns, options)
+    result = build_tree(sys.argv[1], roots, patterns, options)
     tree, key, converted, reused, fallbacks = result
     with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as summary:
         print(
@@ -145,12 +153,16 @@ def main():
                         previous,
                         tree,
                         "--",
+                        "*.txt",
                     ],
                     stdout=patch,
                     check=True,
                 )
-                patch.seek(0)
-                summary.write(preview(patch))
+                if patch.tell():
+                    patch.seek(0)
+                    summary.write(preview(patch))
+                else:
+                    summary.write("No plain-text changes.\n")
     print(tree, key)
 
 
