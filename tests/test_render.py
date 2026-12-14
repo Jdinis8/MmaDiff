@@ -1,4 +1,5 @@
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -19,7 +20,7 @@ class RenderTests(unittest.TestCase):
 
     def test_orbit(self):
         cells = read_notebook(EXAMPLES / "orbit.nb")
-        self.assertIn("The eccentric anomaly is $u$.", to_diff(cells))
+        self.assertIn("The eccentric anomaly is u.", to_diff(cells))
         code = to_markdown(cells)
         self.assertIn("r = a (1 - e Cos[u])", code)
         self.assertIn("n = Sqrt[G M / a^3]", code)
@@ -58,10 +59,35 @@ class RenderTests(unittest.TestCase):
         self.assertIn(cells[-1].content, to_markdown(cells, raw=True))
         self.assertNotIn("GraphicsBox", to_markdown(cells, include_outputs=False))
 
+    def test_plain_default(self):
+        path = EXAMPLES / "orbit.nb"
+        cmd = ["mmadiff", "convert", path]
+        text = subprocess.check_output(cmd, text=True)
+        self.assertEqual(text, subprocess.check_output(["mmadiff", "textconv", path], text=True))
+        self.assertIn("n = Sqrt[G M / a^3]", text)
+        self.assertNotIn("\x60\x60\x60", text)
+        self.assertNotIn("$", text)
+        self.assertIn(
+            "# Keplerian orbits", subprocess.check_output([*cmd, "--markdown"], text=True)
+        )
+
+    def test_plain_export(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "orbit.txt"
+            cmd = ["mmadiff", "convert", EXAMPLES / "orbit.nb", "-o", dest]
+            subprocess.run(cmd, check=True)
+            text = dest.read_text(encoding="utf-8")
+            self.assertIn("The eccentric anomaly is u.", text)
+            self.assertNotIn("BoxData", text)
+            for flag in ("--markdown", "--graphics"):
+                result = subprocess.run([*cmd, flag], check=False, capture_output=True)
+                self.assertEqual(result.returncode, 2)
+            self.assertEqual(dest.read_text(encoding="utf-8"), text)
+
     def test_convert_cli(self):
         path = EXAMPLES / "basics.nb"
         result = subprocess.run(
-            ["mmadiff", "convert", path, "--math-inputs", "--no-outputs"],
+            ["mmadiff", "convert", path, "--markdown", "--math-inputs", "--no-outputs"],
             capture_output=True,
             text=True,
             check=True,

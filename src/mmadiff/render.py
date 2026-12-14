@@ -354,7 +354,7 @@ class _Boxes(_Cursor):
         if head == "Cell" and mode in ("text", "plain"):
             value = self.render("code" if mode == "plain" else "math")
             self.finish()
-            return f"${value}$"
+            return value if mode == "plain" else f"${value}$"
         if head in ("StyleBox", "FormBox", "AdjustmentBox", "ButtonBox"):
             value = self.render(mode)
             self.finish()
@@ -643,23 +643,38 @@ def diff_blocks(
     include_messages=True,
     fingerprints=True,
     raw=False,
+    report=None,
 ) -> Iterable[str]:
     """Keep stable style labels without renumbering cells after an insertion."""
     omitted = _omitted(include_outputs, include_print, include_messages)
+    if report is not None:
+        report.update(total=0, omitted=0, graphics=0, fallbacks=[])
     separator = ""
     for cell in cells:
+        if report is not None:
+            report["total"] += 1
         if cell.style in omitted:
+            if report is not None:
+                report["omitted"] += 1
             continue
         try:
             graphic = _graphic(cell)
             if graphic:
+                if report is not None:
+                    report["graphics"] += 1
                 value = graphic if fingerprints and not raw else cell.content
             else:
                 value = _review(cell, "plain", raw)
         except (NotebookError, RecursionError) as exc:
+            if report is not None:
+                report["fallbacks"].append(
+                    {"path": ".".join(map(str, cell.path)), "style": cell.style, "reason": str(exc)}
+                )
             value = cell.content if raw else _summary(cell, str(exc))
         yield f"{separator}[{cell.style or 'Cell'}]\n{value}\n"
         separator = "\n"
+    if report is not None:
+        report["rendered"] = report["total"] - report["omitted"] - len(report["fallbacks"])
 
 
 def to_diff(cells: Iterable[Cell], **options) -> str:

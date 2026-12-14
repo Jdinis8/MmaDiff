@@ -1,4 +1,4 @@
-name: Sync notebook Markdown
+name: Sync notebook diffs
 
 on:
   push:
@@ -9,6 +9,9 @@ on:
       - ".github/workflows/markdown.yml"
       - "src/mmadiff/**"
   workflow_dispatch:
+
+env:
+  MMADIFF_MARKDOWN: "false"  # Set to "true" to also export Markdown.
 
 permissions:
   contents: write
@@ -41,7 +44,7 @@ jobs:
           else
             python -m pip install "git+https://github.com/Jdinis8/MmaDiff.git@$MMADIFF_REF"
           fi
-      - name: Publish Markdown history
+      - name: Publish notebook history
         shell: bash
         env:
           MMADIFF_OUTPUT_DIR: ${{ vars.MMADIFF_OUTPUT_DIR }}
@@ -85,12 +88,12 @@ jobs:
             if [[ "$base_ref" != "$ref" ]]; then
               git push origin "$previous:$ref"
             fi
-            echo "Markdown is unchanged." >> "$GITHUB_STEP_SUMMARY"
-            echo "[View latest Markdown commit]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$previous)" >> "$GITHUB_STEP_SUMMARY"
+            echo "Notebook exports are unchanged." >> "$GITHUB_STEP_SUMMARY"
+            echo "[View latest notebook commit]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$previous)" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           commit=$(git -c user.name="github-actions[bot]" \
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit-tree "$tree" "${parents[@]}" -m "Sync Markdown for $source_sha / $key" -m "$marker")
+            commit-tree "$tree" "${parents[@]}" -m "Sync notebooks for $source_sha / $key" -m "$marker")
           git push origin "$commit:$ref"
-          echo "[View Markdown changes]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$commit)" >> "$GITHUB_STEP_SUMMARY"
+          echo "[View notebook changes]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$commit)" >> "$GITHUB_STEP_SUMMARY"
