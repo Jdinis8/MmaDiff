@@ -1,0 +1,11 @@
+[Title]
+A saved graphic
+
+[Text]
+The word "Cell[ ]" here is just text.
+
+[Input]
+Graphics[Circle[]]
+
+[Output]
+GraphicsBox · SHA-256 237a755a026c9444
