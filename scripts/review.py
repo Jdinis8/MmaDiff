@@ -5,24 +5,7 @@ import re
 import subprocess
 from pathlib import Path
 
-PREVIEW_BYTES = 128 * 1024
-
-
-def summary(report: Path) -> str:
-    title = "## Mathematica notebook changes\n\n"
-    with report.open("rb") as stream:
-        data = stream.read(PREVIEW_BYTES + 1)
-    if not data:
-        return title + "No changes in the selected cell content. Check the raw diff for options.\n"
-
-    preview = data[:PREVIEW_BYTES].decode("utf-8", errors="replace")
-    # Notebook strings must not be able to close the Markdown fence.
-    longest = max((len(run) for run in re.findall(r"`+", preview)), default=0)
-    fence = "`" * max(3, longest + 1)
-    if len(data) > PREVIEW_BYTES:
-        title += "Preview truncated. Download **notebook-review** for the complete diff.\n\n"
-    preview = preview.rstrip("\n")
-    return f"{title}{fence}diff\n{preview}\n{fence}\n"
+from mmadiff.preview import preview
 
 
 def main() -> None:
@@ -65,8 +48,10 @@ def main() -> None:
             stdout=stream,
             check=True,
         )
-    with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as stream:
-        stream.write(summary(report))
+    with report.open("rb") as data, Path(os.environ["GITHUB_STEP_SUMMARY"]).open(
+        "a", encoding="utf-8"
+    ) as stream:
+        stream.write(preview(data, artifact=True))
 
 
 if __name__ == "__main__":

@@ -66,26 +66,42 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(result.returncode == 0, success, result.stderr)
         return result.stderr
 
+    def test_shared_preferences_in_workflow(self):
+        (self.repo / ".mmadiff.toml").write_text("include_print = false\n", encoding="utf-8")
+        (self.repo / "log.nb").write_text(
+            'Notebook[{Cell["result","Text"],Cell["diagnostic","Print"]}]', encoding="utf-8"
+        )
+        self.git("add", "log.nb", ".mmadiff.toml")
+        self.save("Hide print cells")
+        self.publish()
+        self.assertNotIn("diagnostic", self.remote_git("show", "MmaDiff:markdown/log.md"))
+        (self.repo / ".mmadiff.toml").write_text("include_print = true\n", encoding="utf-8")
+        self.git("add", ".mmadiff.toml")
+        self.save("Show print cells")
+        self.publish()
+        self.assertIn("diagnostic", self.remote_git("show", "MmaDiff:markdown/log.md"))
+
     def test_history(self):
         self.publish()
         path = "markdown/my notes.md"
-        self.assertEqual(self.remote_git("ls-tree", "-r", "--name-only", "markdown"), path)
-        self.assertEqual(self.remote_git("rev-list", "--count", "markdown"), "1")
-        first = self.remote_git("rev-parse", "markdown")
+        self.assertEqual(self.remote_git("ls-tree", "-r", "--name-only", "MmaDiff"), path)
+        self.assertEqual(self.remote_git("rev-list", "--count", "MmaDiff"), "1")
+        first = self.remote_git("rev-parse", "MmaDiff")
         self.publish()
-        self.assertEqual(self.remote_git("rev-parse", "markdown"), first)
+        self.assertEqual(self.remote_git("rev-parse", "MmaDiff"), first)
         self.save("After")
         self.publish()
-        self.assertEqual(self.remote_git("rev-parse", "markdown^"), first)
-        diff = self.remote_git("diff", first, "markdown")
+        self.assertEqual(self.remote_git("rev-parse", "MmaDiff^"), first)
+        diff = self.remote_git("diff", first, "MmaDiff")
         self.assertIn("-# Before\n+# After", diff)
+        self.assertIn("-# Before\n+# After", (self.root / "summary").read_text())
         self.assertEqual(self.remote_git("rev-parse", "main"), self.git("rev-parse", "HEAD"))
-        self.assertIn(self.remote_git("rev-parse", "markdown"), (self.root / "summary").read_text())
+        self.assertIn(self.remote_git("rev-parse", "MmaDiff"), (self.root / "summary").read_text())
         self.git("checkout", "-qb", "topic/demo")
         self.save("Experiment")
         self.publish()
         self.assertIn("Experiment", self.remote_git("show", "mmadiff/topic/demo:" + path))
-        self.assertIn("# After", self.remote_git("show", "markdown:" + path))
+        self.assertIn("# After", self.remote_git("show", "MmaDiff:" + path))
 
     def test_remove_last_notebook(self):
         self.publish()
@@ -93,8 +109,8 @@ class PublishTests(unittest.TestCase):
         self.git("commit", "-qm", "Remove notebook")
         self.git("push", "-q", "origin", "HEAD")
         self.publish()
-        self.assertEqual(self.remote_git("ls-tree", "-r", "markdown"), "")
-        self.assertEqual(self.remote_git("rev-list", "--count", "markdown"), "2")
+        self.assertEqual(self.remote_git("ls-tree", "-r", "MmaDiff"), "")
+        self.assertEqual(self.remote_git("rev-list", "--count", "MmaDiff"), "2")
 
     def test_graphics_diff_without_svg(self):
         example = Path(__file__).parent / "notebooks" / "graphics.nb"
@@ -103,8 +119,8 @@ class PublishTests(unittest.TestCase):
         self.git("push", "-q", "origin", "HEAD")
         self.publish()
         path = "markdown/my notes.md"
-        self.assertEqual(self.remote_git("ls-tree", "-r", "--name-only", "markdown"), path)
-        before = self.remote_git("show", "markdown:" + path)
+        self.assertEqual(self.remote_git("ls-tree", "-r", "--name-only", "MmaDiff"), path)
+        before = self.remote_git("show", "MmaDiff:" + path)
         self.assertIn("SHA-256", before)
         self.assertNotIn("CircleBox[", before)
         src = self.repo / "my notes.nb"
@@ -112,14 +128,31 @@ class PublishTests(unittest.TestCase):
         self.git("commit", "-qam", "Change radius")
         self.git("push", "-q", "origin", "HEAD")
         self.publish()
-        after = self.remote_git("show", "markdown:" + path)
+        after = self.remote_git("show", "MmaDiff:" + path)
         self.assertNotEqual(before, after)
         self.assertNotIn(".svg", after)
 
-    def test_unrelated_destination(self):
+    def test_upgrade_preserves_markdown_history(self):
+        self.publish()
+        self.remote_git("branch", "-m", "MmaDiff", "markdown")
+        previous = self.remote_git("rev-parse", "markdown")
+        self.publish()
+        self.assertEqual(self.remote_git("rev-parse", "MmaDiff"), previous)
+        self.save("Next")
+        self.publish()
+        self.assertEqual(self.remote_git("rev-parse", "MmaDiff^"), previous)
+        self.assertEqual(self.remote_git("rev-parse", "markdown"), previous)
+
+    def test_unrelated_old_branch_is_ignored(self):
         self.git("push", "-q", "origin", "HEAD:refs/heads/markdown")
-        self.assertIn("Refusing to replace", self.publish(success=False))
+        self.publish()
         self.assertEqual(self.remote_git("rev-parse", "markdown"), self.git("rev-parse", "HEAD"))
+        self.assertEqual(self.remote_git("rev-list", "--count", "MmaDiff"), "1")
+
+    def test_unrelated_destination(self):
+        self.git("push", "-q", "origin", "HEAD:refs/heads/MmaDiff")
+        self.assertIn("Refusing to replace", self.publish(success=False))
+        self.assertEqual(self.remote_git("rev-parse", "MmaDiff"), self.git("rev-parse", "HEAD"))
 
     def test_incremental_shallow_checkout(self):
         other = self.repo / "other.nb"
@@ -134,7 +167,7 @@ class PublishTests(unittest.TestCase):
         self.repo = clone
         self.publish()
         self.assertIn("Converted 1 · Reused 1", (self.root / "summary").read_text())
-        self.assertIn("Other", self.remote_git("show", "markdown:markdown/other.md"))
+        self.assertIn("Other", self.remote_git("show", "MmaDiff:markdown/other.md"))
         self.assertEqual(self.git("status", "--porcelain"), "")
 
     def test_options_and_invalid_input(self):
@@ -145,13 +178,13 @@ class PublishTests(unittest.TestCase):
         self.publish()
         self.publish(MMADIFF_OUTPUT_DIR="docs", MMADIFF_EXCLUDE="my *", MMADIFF_OUTPUTS="false")
         self.assertEqual(
-            self.remote_git("ls-tree", "-r", "--name-only", "markdown"), "docs/other.md"
+            self.remote_git("ls-tree", "-r", "--name-only", "MmaDiff"), "docs/other.md"
         )
-        self.assertNotIn("$$", self.remote_git("show", "markdown:docs/other.md"))
-        before = self.remote_git("rev-parse", "markdown")
+        self.assertNotIn("$$", self.remote_git("show", "MmaDiff:docs/other.md"))
+        before = self.remote_git("rev-parse", "MmaDiff")
         self.publish(success=False, MMADIFF_OUTPUT_DIR="../bad")
         (self.repo / "other.nb").write_text("Notebook[", encoding="utf-8")
         self.git("add", "other.nb")
         self.save("Invalid")
         self.assertIn("other.nb", self.publish(success=False))
-        self.assertEqual(self.remote_git("rev-parse", "markdown"), before)
+        self.assertEqual(self.remote_git("rev-parse", "MmaDiff"), before)

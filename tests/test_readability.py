@@ -55,7 +55,8 @@ class ReadabilityTests(unittest.TestCase):
         result = to_markdown([cell])
         self.assertIn(r"{\nabla }_{c}{T}_{1}{}^{a}{}_{B\dagger }\,v{}_{a}", result)
         self.assertNotIn("GridBox", result)
-        self.assertIn(meaning, to_diff([cell]))
+        self.assertIn("CD[-c][T[a,-B†] v[-a]]", to_diff([cell]))
+        self.assertIn(meaning, to_diff([cell], raw=True))
         self.assertNotEqual(
             result, to_markdown([Cell((1,), "Output", source.replace("CD[", "PD["))])
         )

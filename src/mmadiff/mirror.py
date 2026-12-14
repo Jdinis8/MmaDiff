@@ -9,6 +9,8 @@ import tempfile
 from pathlib import Path
 
 from .notebook import parse_notebook
+from .preferences import preferences
+from .preview import preview
 from .render import to_markdown
 from .sync import MARKER, excluded, output_dir
 
@@ -115,10 +117,13 @@ def _flag(name):
 def main():
     root = output_dir(os.environ.get("MMADIFF_OUTPUT_DIR") or "markdown")
     patterns = [p.strip() for p in os.getenv("MMADIFF_EXCLUDE", "").splitlines() if p.strip()]
-    options = {
-        "include_outputs": _flag("MMADIFF_OUTPUTS"),
-        "fingerprints": _flag("MMADIFF_FINGERPRINTS"),
-    }
+    options = preferences()
+    for key, variable in (
+        ("include_outputs", "MMADIFF_OUTPUTS"),
+        ("fingerprints", "MMADIFF_FINGERPRINTS"),
+    ):
+        if os.environ.get(variable):
+            options[key] = _flag(variable)
     result = build_tree(sys.argv[1], root, patterns, options)
     tree, key, converted, reused, fallbacks = result
     with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as summary:
@@ -126,6 +131,26 @@ def main():
             f"Converted {converted} · Reused {reused} · Fallback cells in new conversions {fallbacks}\n",
             file=summary,
         )
+        previous = sys.argv[1]
+        if previous and _git("rev-parse", previous + "^{tree}").decode().strip() != tree:
+            with tempfile.TemporaryFile() as patch:
+                subprocess.run(
+                    [
+                        "git",
+                        "diff",
+                        "--no-color",
+                        "--no-ext-diff",
+                        "--no-textconv",
+                        "--unified=2",
+                        previous,
+                        tree,
+                        "--",
+                    ],
+                    stdout=patch,
+                    check=True,
+                )
+                patch.seek(0)
+                summary.write(preview(patch))
     print(tree, key)
 
 

@@ -8,13 +8,14 @@ from collections.abc import Sequence
 from dataclasses import asdict
 from pathlib import Path
 
-from . import __version__
+from . import __version__, repository
 from .notebook import NotebookError, parse_notebook, read_notebook
-from .render import to_diff, to_markdown
+from .preferences import preferences
+from .render import diff_blocks, to_markdown
 from .sync import export, sync
 
 
-def _textconv(path: Path, include_outputs: bool, fingerprints: bool, show_raw: bool) -> None:
+def _textconv(path: Path, options: dict) -> None:
     """Git supplies a working file or a temporary blob, possibly without a suffix."""
     raw = path.read_bytes()
     try:
@@ -23,11 +24,9 @@ def _textconv(path: Path, include_outputs: bool, fingerprints: bool, show_raw: b
         # An incomplete save or a non-notebook .nb should never block git diff.
         sys.stdout.buffer.write(raw)
     else:
-        sys.stdout.buffer.write(
-            to_diff(
-                cells, include_outputs=include_outputs, fingerprints=fingerprints, raw=show_raw
-            ).encode("utf-8")
-        )
+        del raw
+        for block in diff_blocks(cells, **options):
+            sys.stdout.buffer.write(block.encode("utf-8"))
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -37,6 +36,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command")
+    diff = commands.add_parser(
+        "diff", help="Review notebook changes in the latest or a named commit"
+    )
+    diff.add_argument("commit", nargs="?", default="HEAD", help="Git commit (default HEAD)")
+    init = commands.add_parser(
+        "init", help="Enable Git diffs locally or install the GitHub workflow"
+    )
+    init.add_argument(
+        "--github", action="store_true", help="Write only .github/workflows/markdown.yml"
+    )
     mirror = commands.add_parser("sync", help="Mirror tracked notebooks into Markdown")
     mirror.add_argument("--output-dir", default="markdown", help="Relative destination directory")
     mirror.add_argument(
@@ -53,7 +62,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     convert.add_argument("--math-inputs", action="store_true", help="Show inputs as LaTeX")
     textconv = commands.add_parser("textconv", help="Print a plain-text view for Git diffs")
     textconv.add_argument("notebook", help="Path supplied by Git")
-    for command in (convert, mirror, textconv):
+    for command in (convert, mirror, textconv, diff):
         command.add_argument(
             "--raw", action="store_true", help="Show source for unsupported cells and graphics"
         )
@@ -69,45 +78,53 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not args.command:
         parser.print_help()
         return 0
-    if args.command == "sync":
-        try:
-            changed = sync(
-                output=args.output_dir,
-                raw=args.raw,
-                exclude=args.exclude,
-                include_outputs=not args.no_outputs,
-                fingerprints=not args.no_fingerprints,
-            )
-        except (OSError, ValueError, subprocess.CalledProcessError) as exc:
-            parser.error(str(exc))
-        print(f"Markdown files changed: {changed}")
-        return 0
     if args.command == "convert" and args.graphics and not args.output:
         convert.error("--graphics requires -o FILE.md")
-
     try:
-        if args.command == "textconv":
-            _textconv(Path(args.notebook), not args.no_outputs, not args.no_fingerprints, args.raw)
+        if args.command == "init":
+            print(repository.initialize(args.github))
             return 0
+        if args.command == "diff":
+            flags = [
+                flag
+                for flag, enabled in (
+                    ("--no-fingerprints", args.no_fingerprints),
+                    ("--no-outputs", args.no_outputs),
+                    ("--raw", args.raw),
+                )
+                if enabled
+            ]
+            repository.show(args.commit, flags)
+            return 0
+        if args.command != "inspect":
+            options = preferences()
+            options["raw"] = args.raw
+            if args.no_outputs:
+                options["include_outputs"] = False
+            if args.no_fingerprints:
+                options["fingerprints"] = False
+            if args.command == "sync":
+                changed = sync(output=args.output_dir, exclude=args.exclude, **options)
+                print(f"Markdown files changed: {changed}")
+                return 0
+            if args.command == "textconv":
+                options.pop("math_inputs")
+                _textconv(Path(args.notebook), options)
+                return 0
         cells = read_notebook(args.notebook)
         if args.command == "convert":
             report = {} if args.report else None
-            options = {
-                "math_inputs": args.math_inputs,
-                "include_outputs": not args.no_outputs,
-                "fingerprints": not args.no_fingerprints,
-                "report": report,
-                "raw": args.raw,
-            }
+            options["math_inputs"] |= args.math_inputs
+            options["report"] = report
             if args.output:
                 export(cells, args.output, graphics=args.graphics, **options)
             else:
-                sys.stdout.write(to_markdown(cells, **options))
+                sys.stdout.buffer.write(to_markdown(cells, **options).encode("utf-8"))
             if report is not None:
                 print(json.dumps(report, indent=2), file=sys.stderr)
             return 0
-    except (OSError, ValueError) as exc:
-        parser.error(f"{args.notebook}: {exc}")
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        parser.error(f"{getattr(args, 'notebook', args.command)}: {exc}")
 
     if args.json:
         print(json.dumps([asdict(cell) for cell in cells], indent=2))

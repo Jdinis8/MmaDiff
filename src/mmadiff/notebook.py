@@ -27,40 +27,43 @@ _PAIRS = {"[": "]", "{": "}", "(": ")", "<|": "|>"}
 
 
 def _tokens(source: str) -> Iterator[tuple[str, int]]:
-    matches = _TOKEN.finditer(source)
-    while (match := next(matches, None)) is not None:
-        token = match[0]
-        # Literal boxes can show unmatched delimiters or a star after an opening
-        # parenthesis. Only escaped parentheses delimit nested boxes.
-        if token == r"\(":
-            depth = 1
-            for part in _BOX_TOKEN.finditer(source, match.end()):
-                if part[0] == r"\(":
-                    depth += 1
-                elif part[0] == r"\)":
-                    depth -= 1
+    start = 0
+    while True:
+        for match in _TOKEN.finditer(source, start):
+            token = match[0]
+            # Literal boxes can show unmatched delimiters or a star after an opening
+            # parenthesis. Only escaped parentheses delimit nested boxes.
+            if token == r"\(":
+                depth = 1
+                for part in _BOX_TOKEN.finditer(source, match.end()):
+                    if part[0] == r"\(":
+                        depth += 1
+                    elif part[0] == r"\)":
+                        depth -= 1
+                        if depth == 0:
+                            break
+                else:
+                    raise NotebookError(f"Unclosed literal box at offset {match.start()}")
+                yield source[match.start() : part.end()], match.start()
+                start = part.end()
+                break
+            if token == "(*":
+                depth = 1
+                for marker in _COMMENT.finditer(source, match.end()):
+                    depth += 1 if marker[0] == "(*" else -1
                     if depth == 0:
                         break
-            else:
-                raise NotebookError(f"Unclosed literal box at offset {match.start()}")
-            yield source[match.start() : part.end()], match.start()
-            matches = _TOKEN.finditer(source, part.end())
-            continue
-        if token == "(*":
-            depth = 1
-            for marker in _COMMENT.finditer(source, match.end()):
-                depth += 1 if marker[0] == "(*" else -1
-                if depth == 0:
-                    break
-            else:
-                raise NotebookError(f"Unclosed comment at offset {match.start()}")
-            # Restart after the comment. Its body may contain unmatched quotes.
-            matches = _TOKEN.finditer(source, marker.end())
-            continue
-        if token == '"':
-            raise NotebookError(f"Unclosed string at offset {match.start()}")
-        if not token.isspace() and token not in ("\\\n", "\\\r\n"):
-            yield token, match.start()
+                else:
+                    raise NotebookError(f"Unclosed comment at offset {match.start()}")
+                # Restart after the comment. Its body may contain unmatched quotes.
+                start = marker.end()
+                break
+            if token == '"':
+                raise NotebookError(f"Unclosed string at offset {match.start()}")
+            if not token.isspace() and token not in ("\\\n", "\\\r\n"):
+                yield token, match.start()
+        else:
+            break
     yield "", len(source)
 
 

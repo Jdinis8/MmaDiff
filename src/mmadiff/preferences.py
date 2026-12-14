@@ -1,0 +1,43 @@
+"""Optional display settings, shared by the Git driver and Markdown exporters."""
+
+from pathlib import Path
+
+_DEFAULTS = {
+    "include_outputs": True,
+    "include_print": True,
+    "include_messages": True,
+    "graphics": "fingerprint",
+    "math_inputs": False,
+}
+
+
+def preferences():
+    here = Path.cwd()
+    settings = _DEFAULTS.copy()
+    for root in (here, *here.parents):
+        path = root / ".mmadiff.toml"
+        if path.is_symlink():
+            raise ValueError("Refusing to read a symbolic link for .mmadiff.toml")
+        if path.is_file():
+            try:
+                import tomllib
+            except ImportError:  # Python 3.10
+                import tomli as tomllib
+            try:
+                values = tomllib.loads(path.read_text(encoding="utf-8"))
+            except ValueError as exc:
+                raise ValueError(f"{path}: {exc}") from exc
+            for key, value in values.items():
+                if key not in settings:
+                    raise ValueError(f"{path}: unknown setting {key!r}")
+                if key == "graphics":
+                    if value not in ("fingerprint", "source"):
+                        raise ValueError(f"{path}: graphics must be 'fingerprint' or 'source'")
+                elif not isinstance(value, bool):
+                    raise ValueError(f"{path}: {key} must be true or false")
+                settings[key] = value
+            break
+        if (root / ".git").exists():
+            break
+    settings["fingerprints"] = settings.pop("graphics") == "fingerprint"
+    return settings

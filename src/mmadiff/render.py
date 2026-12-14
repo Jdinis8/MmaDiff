@@ -7,7 +7,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from urllib.parse import quote
 
-from . import code
+from . import code, xact
 from .graphics import render_svg
 from .notebook import Cell, NotebookError, _Cursor, _tokens
 
@@ -108,6 +108,38 @@ _SYMBOLS.update(
         "GreaterEqual": r"\ge ",
     }
 )
+# Unicode in code and Git views, LaTeX in display math. Keep unknown names intact.
+_CHARACTERS = {
+    "Infinity": "∞",
+    "Integral": "∫",
+    "Sum": "∑",
+    "Product": "∏",
+    "Del": "∇",
+    "PartialD": "∂",
+    "DifferentialD": "ⅆ",
+    "Dagger": "†",
+    "FinalSigma": "ς",
+    "RightArrow": "→",
+    "LeftArrow": "←",
+    "LessEqual": "≤",
+    "GreaterEqual": "≥",
+    "NotEqual": "≠",
+    "Element": "∈",
+    "PlusMinus": "±",
+    "Times": "×",
+}
+for _name, _letter in zip(_GREEK, "αβγδεζηθικλμνξπρστυφχψω", strict=True):
+    _CHARACTERS[_name.title()] = _letter
+    _CHARACTERS["Capital" + _name.title()] = _letter.upper()
+    _SYMBOLS.setdefault("Capital" + _name.title(), _letter.upper())
+
+_NAMED = re.compile(r"(?<!\\)\\\[([a-zA-Z]+)\]")
+
+
+def _unicode(value):
+    return _NAMED.sub(lambda match: _CHARACTERS.get(match[1], match[0]), value)
+
+
 _FUNCTIONS = {"Sin", "Cos", "Tan", "Exp", "Log", "Sinh", "Cosh", "Tanh"}
 
 
@@ -119,6 +151,7 @@ def _string(token: str) -> str:
 
 def _literal(value: str, mode: str) -> str:
     if mode == "text":
+        value = _unicode(value)
         for name, char in {
             "CloseCurlyQuote": "’",
             "CapitalAAcute": "Á",
@@ -133,6 +166,8 @@ def _literal(value: str, mode: str) -> str:
         return value
     if re.fullmatch(r"[a-zA-Z]+(?:\$\d*)+", value):
         return value.replace("$", r"\$")
+    if value == r"\[DoublePrime]":
+        return r"\prime\prime "
     if value == "~":
         return r"\sim "
     if re.fullmatch(r"\w+_", value):
@@ -173,83 +208,9 @@ def _graphic(cell: Cell) -> str | None:
     return None
 
 
-_INDEX_SYMBOL = r"(?:[a-zA-Z]|\\\[[a-zA-Z]+\])(?:[a-zA-Z0-9$]|\\\[[a-zA-Z]+\])*"
-
-
-def _tensor(expr: str, display: str) -> str:
-    """Translate simple xTensor slots, preserving the order of upper and lower indices."""
-    # xAct wraps pattern indices in a type test. Keep the exact test in the
-    # underlying expression and use the displayed pattern for its math label.
-    expr = re.sub(
-        r"PatternTest\[\s*Pattern\[(\w+),\s*Blank\[(?:Symbol)?\]\],\s*[\w\x60]+Q\]",
-        r"\1",
-        expr,
-    )
-    expr = re.sub(r"Pattern\[(\w+),\s*Blank\[\]\]", r"\1", expr)
-    # xPert labels occupy one slot. Named characters such as \[Dagger]
-    # belong to a symbol, even though they contain square brackets.
-    expr = re.sub(r"(?:xAct\x60xTensor\x60)?LI\[\s*(\w+)\s*\]", r"\1", expr)
-    expr = re.sub(r"-\s+", "-", expr)
-    expr = re.sub(
-        rf"\{{\s*(-?{_INDEX_SYMBOL}|-?\d+),\s*(-?)(?:\w+\x60)*{_INDEX_SYMBOL}\s*\}}",
-        lambda m: ("-" if m[2] else "") + m[1].lstrip("-"),
-        expr,
-    )
-    # Compound tensor heads (e.g. SymMult[...][...]) also end in an
-    # index list. Validate that list against the two rows of the display.
-    match = re.search(r"(?<!\\)\[((?:[^\\\[\]]|\\\[\w+\])*)\]\s*$", expr)
-    if not match or not match.start():
-        raise NotebookError("unsupported tensor")
-    grid = _Boxes(display)
-    for token in ("StyleBox", "[", "GridBox", "["):
-        grid.take(token)
-    grid.take("{")
-    grid.take("{")
-    label = grid.render("math")
-    grid.take(",")
-    return _tensor_slots(grid, label, match[1].split(","))
-
-
-def _tensor_slots(grid, result, slots=None):
-    for token in ("StyleBox", "[", "GridBox", "[", "{"):
-        grid.take(token)
-    rows = []
-    for _ in range(2):
-        if rows:
-            grid.take(",")
-        grid.take("{")
-        row = []
-        while grid.token != "}":
-            row.append(grid.render("math"))
-            if grid.token != "}":
-                grid.take(",")
-        grid.take("}")
-        rows.append(row)
-    grid.take("}")
-    grid.finish()  # index grid
-    grid.finish()  # index style
-    grid.take("}")
-    grid.take("}")
-    grid.finish()  # outer grid
-    if len(rows[0]) != len(rows[1]) or (slots is not None and len(slots) != len(rows[0])):
-        raise NotebookError("inconsistent tensor slots")
-    for i, upper in enumerate(rows[0]):
-        lower = upper in ("", r"\,")
-        if slots is not None:
-            index = slots[i].strip()
-            if not re.fullmatch(rf"-?(?:{_INDEX_SYMBOL}|[0-9]+)", index):
-                raise NotebookError("unsupported tensor index")
-            if lower != index.startswith("-"):
-                raise NotebookError("inconsistent tensor index")
-        label = rows[int(lower)][i]
-        if label in ("", r"\,") or rows[int(not lower)][i] not in ("", r"\,"):
-            raise NotebookError("inconsistent tensor index")
-        result += ("{}_{" if lower else "{}^{") + label + "}"
-    return result
-
-
 class _Boxes(_Cursor):
     interpreted = False
+    meanings = None
 
     def grid(self, mode):
         rows = []
@@ -265,12 +226,9 @@ class _Boxes(_Cursor):
                     and mode == "math"
                     and not rows
                     and len(row) == 1
-                    and self.token == "StyleBox"
-                    and re.match(
-                        r"StyleBox\s*\[\s*GridBox\s*\[", self.source[self.pos : self.pos + 80]
-                    )
+                    and xact.index_grid(self)
                 ):
-                    return _tensor_slots(self, row[0])
+                    return xact.slots_for_grid(self, row[0])
                 row.append(self.render(mode))
                 if self.token != "}":
                     self.take(",")
@@ -330,6 +288,8 @@ class _Boxes(_Cursor):
         self.take(",")
         meaning = self.argument()
         self.finish()
+        if self.meanings is not None:
+            self.meanings.append(meaning)
         series = meaning.startswith("SeriesData[")
         if mode in ("code", "plain") and meaning.startswith("SequenceForm["):
             return meaning
@@ -338,8 +298,8 @@ class _Boxes(_Cursor):
         if mode != "math":
             return meaning
         plain = re.sub(r"\\\r?\n\s*", "", meaning).replace("$CellContext`", "")
-        if re.match(r"StyleBox\s*\[\s*GridBox\s*\[", display):
-            return _tensor(plain, display)
+        if xact.tensor_display(display):
+            return xact.tensor(plain, _Boxes(display))
         boxes = _Boxes(display)
         boxes.interpreted = True
         result = boxes.render("math")
@@ -408,7 +368,9 @@ class _Boxes(_Cursor):
             self.take(",")
             upper = self.render(mode)
             if mode == "math":
-                if head == "UnderoverscriptBox":
+                if base in (r"\int ", r"\sum ", r"\prod "):
+                    value = rf"{base.strip()}_{{{lower}}}^{{{upper}}}"
+                elif head == "UnderoverscriptBox":
                     value = rf"\overset{{{upper}}}{{\underset{{{lower}}}{{{base}}}}}"
                 else:
                     value = rf"{{{base}}}_{{{lower}}}^{{{upper}}}"
@@ -470,12 +432,13 @@ def _fence(source: str) -> str:
     return f"{fence}wolfram\n{source}\n{fence}"
 
 
-def _content(cell: Cell, mode: str) -> str:
+def _content(cell: Cell, mode: str, meanings=None) -> str:
     # Older front ends serialize literal boxes between escaped parentheses.
     legacy = re.fullmatch(r"BoxData\[\s*\\\((.*)\\\)\s*\]", cell.content, re.DOTALL)
     if legacy and mode in ("plain", "code"):
         return legacy[1]
     boxes = _Boxes(cell.content)
+    boxes.meanings = meanings
     value = boxes.render(mode)
     if boxes.token:
         raise NotebookError("trailing box content")
@@ -527,8 +490,8 @@ def _embedded_source(value):
     return "".join([*parts, value[start:]])
 
 
-def _review(cell, mode, raw):
-    value = _content(cell, mode)
+def _review(cell, mode, raw, meanings=None):
+    value = _content(cell, mode, meanings)
     if raw:
         return value
     if r"\!\(\*" in value:
@@ -537,7 +500,7 @@ def _review(cell, mode, raw):
         if mode not in ("code", "plain"):
             raise NotebookError("embedded box source")
         value = _embedded_source(value)
-    return value
+    return _unicode(value) if mode in ("plain", "code") and "\\[" in value else value
 
 
 def _digest(value):
@@ -566,8 +529,9 @@ def _block(cell: Cell, math_inputs: bool, report=None, *, raw=False) -> str:
         mode = "code"
     if style == "Output" and r"\<\"" in cell.content:
         mode = "code"
+    meanings = [] if mode == "math" else None
     try:
-        value = _review(cell, mode, raw)
+        value = _review(cell, mode, raw, meanings)
     except (NotebookError, RecursionError) as exc:
         path = ".".join(map(str, cell.path))
         if report is not None:
@@ -589,14 +553,15 @@ def _block(cell: Cell, math_inputs: bool, report=None, *, raw=False) -> str:
         return _fence(value)
     if mode == "math":
         block = f"$$\n{value}\n$$"
-        if "InterpretationBox" in cell.content:
+        if meanings:
+            if not raw:
+                # The first pass already read the underlying expressions.
+                key = _digest("\x00".join(meanings))
+                return block + f"\n\n<!-- expression {key} -->"
             try:
                 meaning = _content(cell, "plain")
             except (NotebookError, RecursionError):
                 meaning = cell.content
-            if not raw:
-                # Distinguish identical displays with different stored meanings.
-                return block + f"\n\n<!-- expression {_digest(meaning)} -->"
             block += (
                 "\n\n<details><summary>Wolfram expression</summary>\n\n"
                 f"{_fence(meaning)}\n\n</details>"
@@ -607,11 +572,19 @@ def _block(cell: Cell, math_inputs: bool, report=None, *, raw=False) -> str:
     return value
 
 
+def _omitted(outputs, prints, messages):
+    if not outputs:
+        return {"Output", "Print", "Message"}
+    return {style for style, enabled in (("Print", prints), ("Message", messages)) if not enabled}
+
+
 def to_markdown(
     cells: Iterable[Cell],
     *,
     math_inputs: bool = False,
     include_outputs: bool = True,
+    include_print: bool = True,
+    include_messages: bool = True,
     destination: Path | None = None,
     assets: dict[Path, bytes] | None = None,
     report: dict | None = None,
@@ -621,11 +594,12 @@ def to_markdown(
     """Render cells in order, summarizing unsupported boxes unless raw is set."""
     if report is not None:
         report.update(total=0, omitted=0, graphics=0, fallbacks=[])
+    omitted = _omitted(include_outputs, include_print, include_messages)
     blocks = []
     for cell in cells:
         if report is not None:
             report["total"] += 1
-        if not include_outputs and cell.style in ("Output", "Print", "Message"):
+        if cell.style in omitted:
             if report is not None:
                 report["omitted"] += 1
             continue
@@ -661,11 +635,20 @@ def to_markdown(
     return "\n\n".join(blocks) + ("\n" if blocks else "")
 
 
-def to_diff(cells: Iterable[Cell], *, include_outputs=True, fingerprints=True, raw=False) -> str:
+def diff_blocks(
+    cells: Iterable[Cell],
+    *,
+    include_outputs=True,
+    include_print=True,
+    include_messages=True,
+    fingerprints=True,
+    raw=False,
+) -> Iterable[str]:
     """Keep stable style labels without renumbering cells after an insertion."""
-    blocks = []
+    omitted = _omitted(include_outputs, include_print, include_messages)
+    separator = ""
     for cell in cells:
-        if not include_outputs and cell.style in ("Output", "Print", "Message"):
+        if cell.style in omitted:
             continue
         try:
             graphic = _graphic(cell)
@@ -675,5 +658,10 @@ def to_diff(cells: Iterable[Cell], *, include_outputs=True, fingerprints=True, r
                 value = _review(cell, "plain", raw)
         except (NotebookError, RecursionError) as exc:
             value = cell.content if raw else _summary(cell, str(exc))
-        blocks.append(f"[{cell.style or 'Cell'}]\n{value}\n")
-    return "\n".join(blocks)
+        yield f"{separator}[{cell.style or 'Cell'}]\n{value}\n"
+        separator = "\n"
+
+
+def to_diff(cells: Iterable[Cell], **options) -> str:
+    """Return the Git review as a single string."""
+    return "".join(diff_blocks(cells, **options))
