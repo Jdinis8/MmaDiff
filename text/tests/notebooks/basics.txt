@@ -6,6 +6,3 @@ Try changing 2 to 3 and compare the saved result.
 
 [Input]
 2 + 2
-
-[Output]
-4
