@@ -2,9 +2,10 @@ name: Sync notebook Markdown
 
 on:
   push:
-    branches-ignore: ["markdown", "mmadiff/**"]
+    branches-ignore: ["MmaDiff", "markdown", "mmadiff/**"]
     paths:
       - "**/*.nb"
+      - ".mmadiff.toml"
       - ".github/workflows/markdown.yml"
       - "src/mmadiff/**"
   workflow_dispatch:
@@ -20,7 +21,7 @@ jobs:
   sync:
     if: >-
       github.ref_type == 'branch' && !github.event.deleted &&
-      github.ref_name != 'markdown' && !startsWith(github.ref_name, 'mmadiff/') &&
+      github.ref_name != 'MmaDiff' && github.ref_name != 'markdown' && !startsWith(github.ref_name, 'mmadiff/') &&
       vars.MMADIFF_SYNC != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -52,27 +53,38 @@ jobs:
           set -euo pipefail
           target="mmadiff/$GITHUB_REF_NAME"
           if [[ "$GITHUB_REF_NAME" == "$DEFAULT_BRANCH" ]]; then
-            target=markdown
+            target=MmaDiff
           fi
           ref="refs/heads/$target"
           source_sha=$(git rev-parse HEAD)
           marker="MmaDiff-Source: $GITHUB_REF_NAME"
           parents=()
           previous=""
+          base_ref="$ref"
           existing=$(git ls-remote --heads origin "$ref")
+          # On upgrade, continue the old generated history without moving or deleting it.
+          if [[ -z "$existing" && "$target" == MmaDiff ]]; then
+            base_ref=refs/heads/markdown
+            existing=$(git ls-remote --heads origin "$base_ref")
+          fi
           if [[ -n "$existing" ]]; then
-            git fetch --no-tags --depth=1 origin "$ref"
-            previous=$(git rev-parse FETCH_HEAD)
-            if [[ "$(git log -1 --format=%b "$previous")" != "$marker" ]]; then
+            git fetch --no-tags --depth=1 origin "$base_ref"
+            candidate=$(git rev-parse FETCH_HEAD)
+            if [[ "$(git log -1 --format=%b "$candidate")" == "$marker" ]]; then
+              previous="$candidate"
+              parents=(-p "$previous")
+            elif [[ "$base_ref" == "$ref" ]]; then
               echo "Refusing to replace an unrelated branch: $target" >&2
               exit 1
             fi
-            parents=(-p "$previous")
           fi
 
           result=$(python -I -m mmadiff.mirror "$previous")
           read -r tree key <<< "$result"
-          if [[ -n "$existing" && "$tree" == "$(git rev-parse "$previous^{tree}")" ]]; then
+          if [[ -n "$previous" && "$tree" == "$(git rev-parse "$previous^{tree}")" ]]; then
+            if [[ "$base_ref" != "$ref" ]]; then
+              git push origin "$previous:$ref"
+            fi
             echo "Markdown is unchanged." >> "$GITHUB_STEP_SUMMARY"
             echo "[View latest Markdown commit]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$previous)" >> "$GITHUB_STEP_SUMMARY"
             exit 0
