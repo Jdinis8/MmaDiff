@@ -25,6 +25,10 @@ def destinations(output=None, markdown=False):
 def render_file(cells, suffix, *, math_inputs=False, **options):
     if suffix == ".md":
         return to_markdown(cells, math_inputs=math_inputs, **options)
+    # Hide saved results while respecting individually enabled diagnostics.
+    options.setdefault("include_outputs", None)
+    options.setdefault("include_print", False)
+    options.setdefault("include_messages", False)
     return to_diff(cells, **options)
 
 

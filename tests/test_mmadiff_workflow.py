@@ -132,12 +132,26 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(self.remote_git("ls-tree", "-r", "MmaDiff"), "")
         self.assertEqual(self.remote_git("rev-list", "--count", "MmaDiff"), "2")
 
+    def test_output_only_edit_leaves_text_history_unchanged(self):
+        for result in ("123", "456"):
+            (self.repo / "my notes.nb").write_text(
+                f'Notebook[{{Cell["x","Input"],Cell["{result}","Output"]}}]'
+            )
+            self.git("commit", "-qam", "Update result")
+            self.git("push", "-q", "origin", "HEAD")
+            self.publish()
+        self.assertEqual(self.remote_git("show", "MmaDiff:text/my notes.txt"), "[Input]\nx")
+        self.assertEqual(self.remote_git("rev-list", "--count", "MmaDiff"), "1")
+        self.publish(MMADIFF_MARKDOWN="true")
+        self.assertIn("456", self.remote_git("show", "MmaDiff:markdown/my notes.md"))
+        self.assertNotIn("456", self.remote_git("show", "MmaDiff:text/my notes.txt"))
+
     def test_graphics_diff_without_svg(self):
         example = Path(__file__).parent / "notebooks" / "graphics.nb"
         shutil.copy(example, self.repo / "my notes.nb")
         self.git("commit", "-qam", "Add circle")
         self.git("push", "-q", "origin", "HEAD")
-        self.publish()
+        self.publish(MMADIFF_OUTPUTS="true")
         path = "text/my notes.txt"
         self.assertEqual(self.remote_git("ls-tree", "-r", "--name-only", "MmaDiff"), path)
         before = self.remote_git("show", "MmaDiff:" + path)
@@ -147,7 +161,7 @@ class PublishTests(unittest.TestCase):
         src.write_text(src.read_text().replace("0}, 1]", "0}, 2]"))
         self.git("commit", "-qam", "Change radius")
         self.git("push", "-q", "origin", "HEAD")
-        self.publish()
+        self.publish(MMADIFF_OUTPUTS="true")
         after = self.remote_git("show", "MmaDiff:" + path)
         self.assertNotEqual(before, after)
         self.assertNotIn(".svg", after)

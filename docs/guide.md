@@ -7,14 +7,16 @@ preferences across local review, conversion and the GitHub workflows.
 Commit it to apply it on GitHub. These are the defaults.
 
 ```toml
-include_outputs = true
+# include_outputs = true  # Uncomment to include saved results in text exports.
 include_messages = false
 include_print = false
 graphics = "fingerprint"
 math_inputs = false
 ```
 
-To include diagnostics, set `include_print` and `include_messages` to `true`.
+When `include_outputs` is unset, plain-text exports from `convert`, `sync`
+and the generated branch omit saved results. Markdown and local Git diffs
+keep them. To include diagnostics, set `include_print` and `include_messages` to `true`.
 Setting `include_outputs = false` hides all three saved output styles.
 Use `graphics = "source"` to see graphics definitions. The `math_inputs` option
 only affects Markdown. Local commands use the current working tree's settings
@@ -41,7 +43,7 @@ to apply it without editing a notebook.
 | `MMADIFF_SYNC` | `true` | Set to `false` to pause publishing. |
 | `MMADIFF_OUTPUT_DIR` | unset | Override the default folders with one relative directory for both formats, e.g. `docs/notes`. |
 | `MMADIFF_EXCLUDE` | empty | Skip repository-relative paths or globs, one per line, e.g. `archive/*`. |
-| `MMADIFF_OUTPUTS` | `true` | Set to `false` to omit Output, Print and Message cells. |
+| `MMADIFF_OUTPUTS` | unset | Set to `true` to include results in text exports or `false` to omit results and diagnostics in both formats. |
 | `MMADIFF_FINGERPRINTS` | `true` | Set to `false` for full graphics source instead of compact hashes. |
 | `MMADIFF_REF` | `main` | MmaDiff version installed by other repositories. Use a reviewed commit ID to pin the converter. |
 
@@ -166,7 +168,7 @@ From the repository root, try the following commands after installation.
 mmadiff convert tests/notebooks/basics.nb
 mmadiff convert tests/notebooks/orbit.nb -o orbit.txt
 mmadiff convert tests/notebooks/orbit.nb --markdown --math-inputs > orbit.md
-mmadiff convert tests/notebooks/graphics.nb --no-outputs
+mmadiff convert tests/notebooks/graphics.nb --markdown --no-outputs
 ```
 
 Text is the default. Choose Markdown with `--markdown` or an explicit `-o FILE.md`.
@@ -240,8 +242,9 @@ or `git diff --no-textconv` to audit the full notebook, including options.
 
 ### Review graphics changes
 
-Git diffs and the generated branch show a short SHA-256 fingerprint of each
-saved graphics output. A change to the underlying expression, including
+Text exports keep plotting commands and skip saved graphics by default.
+Set `include_outputs = true` to see the same short SHA-256 fingerprints
+for saved graphics that local Git diffs show. A change to the underlying expression, including
 formatting or compressed data, changes its fingerprint even if the image
 looks identical. Use `--no-fingerprints` to show full graphics source. The default requires no
 image rendering and adds no SVG files to the branch.

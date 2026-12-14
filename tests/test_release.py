@@ -120,6 +120,21 @@ class ReleaseTests(unittest.TestCase):
         self.call("mmadiff", "init", "--github")
         self.assertEqual(legacy.read_text(), "name: Check Markdown")
 
+    def test_text_exports_skip_saved_results(self):
+        self.save("2", "1")
+        self.commit()
+        dest = self.root / "example.txt"
+        self.call("mmadiff", "convert", self.src, "-o", dest)
+        self.call("mmadiff", "sync", "--markdown")
+        synced = self.root / "text/equations/a file.txt"
+        preview = self.call("mmadiff", "convert", self.src)
+        for text in (preview, dest.read_text(encoding="utf-8"), synced.read_text(encoding="utf-8")):
+            self.assertIn("[Input]", text)
+            for value in ("[Output]", "9", "message", "log"):
+                self.assertNotIn(value, text)
+        self.config.write_text("include_outputs = true")
+        self.assertIn("[Output]", self.call("mmadiff", "convert", self.src))
+
     def test_shared_preferences(self):
         self.save("2", "1")
         self.config.write_text(
@@ -130,7 +145,7 @@ class ReleaseTests(unittest.TestCase):
         self.call("mmadiff", "sync", "--markdown")
         md = (self.root / "markdown/equations/a file.md").read_text(encoding="utf-8")
         self.assertIn("{x}^{2}", md)
-        for text in [md, self.call("mmadiff", "diff"), self.call("mmadiff", "convert", self.src)]:
+        for text in [md, self.call("mmadiff", "diff")]:
             self.assertNotIn("message", text)
             self.assertNotIn("log", text)
             self.assertIn("9", text)

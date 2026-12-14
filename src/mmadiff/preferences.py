@@ -3,7 +3,7 @@
 from pathlib import Path
 
 _DEFAULTS = {
-    "include_outputs": True,
+    "include_outputs": None,
     "include_print": False,
     "include_messages": False,
     "graphics": "fingerprint",
@@ -40,4 +40,7 @@ def preferences():
         if (root / ".git").exists():
             break
     settings["fingerprints"] = settings.pop("graphics") == "fingerprint"
+    # Leave the default to the selected format unless explicitly configured.
+    if settings["include_outputs"] is None:
+        del settings["include_outputs"]
     return settings

@@ -1,7 +1,8 @@
 # MmaDiff
 
 Push a Mathematica notebook and review a plain-text diff on GitHub. No local
-installation or Mathematica license is needed. Markdown is off by default.
+installation or Mathematica license is needed. Text files keep headings, prose
+and inputs. Saved outputs are omitted and Markdown is off by default.
 
 ```diff
  [Input]
@@ -80,8 +81,12 @@ This shows the latest commit without changing your repository. Other useful comm
 
 ## What the diff shows
 
-MmaDiff keeps headings, prose, code and saved results. It skips notebook
-metadata, print logs and messages by default. It never evaluates notebook code.
+Reevaluating a notebook and changing only saved results leaves the default
+`.txt` files unchanged. This includes saved plots. The plotting code stays visible.
+To include results in GitHub text exports, set the Actions repository variable
+`MMADIFF_OUTPUTS` to `true`. Local Git diffs and optional Markdown retain results
+by default. MmaDiff skips metadata, print logs and messages by default and
+never evaluates notebook code.
 A short fingerprint flags a change to a graphic or unsupported expression.
 Use `--raw` for fallback source or `git show --no-textconv HEAD` for the original
 commit, including options such as initialization flags. Review output is a

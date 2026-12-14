@@ -573,9 +573,13 @@ def _block(cell: Cell, math_inputs: bool, report=None, *, raw=False) -> str:
 
 
 def _omitted(outputs, prints, messages):
-    if not outputs:
+    if outputs is False:
         return {"Output", "Print", "Message"}
-    return {style for style, enabled in (("Print", prints), ("Message", messages)) if not enabled}
+    diagnostics = (("Print", prints), ("Message", messages))
+    omitted = {style for style, enabled in diagnostics if not enabled}
+    if outputs is None:
+        omitted.add("Output")
+    return omitted
 
 
 def to_markdown(
