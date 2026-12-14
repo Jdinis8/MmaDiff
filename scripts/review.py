@@ -48,9 +48,10 @@ def main() -> None:
             stdout=stream,
             check=True,
         )
-    with report.open("rb") as data, Path(os.environ["GITHUB_STEP_SUMMARY"]).open(
-        "a", encoding="utf-8"
-    ) as stream:
+    with (
+        report.open("rb") as data,
+        Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as stream,
+    ):
         stream.write(preview(data, artifact=True))
 
 
