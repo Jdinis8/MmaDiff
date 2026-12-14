@@ -44,7 +44,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "init", help="Enable Git diffs locally or install the GitHub workflow"
     )
     init.add_argument(
-        "--github", action="store_true", help="Write only .github/workflows/markdown.yml"
+        "--github", action="store_true", help="Write only .github/workflows/mmadiff.yml"
     )
     mirror = commands.add_parser("sync", help="Mirror tracked notebooks as text")
     mirror.add_argument("--markdown", action="store_true", help="Also generate Markdown")

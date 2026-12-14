@@ -13,13 +13,17 @@ installation or Mathematica license is needed. Markdown is off by default.
 
 Enable GitHub Actions and allow the workflow to create and update the
 **MmaDiff** branch. From the root of your notebook repository on its default
-branch, run these commands to download [the workflow](https://github.com/Jdinis8/MmaDiff/blob/main/.github/workflows/markdown.yml)
+branch, run these commands to download [the workflow](https://github.com/Jdinis8/MmaDiff/blob/main/.github/workflows/mmadiff.yml)
 and push it. The download replaces any existing copy of this workflow.
+
+**Upgrading?** If `.github/workflows/markdown.yml` is your old MmaDiff workflow,
+save any custom settings and run `git rm .github/workflows/markdown.yml` first.
+Commit the removal and the new file together so only one workflow runs.
 
 ```sh
 mkdir -p .github/workflows
-curl -fsSL https://raw.githubusercontent.com/Jdinis8/MmaDiff/main/.github/workflows/markdown.yml -o .github/workflows/markdown.yml
-git add .github/workflows/markdown.yml
+curl -fsSL https://raw.githubusercontent.com/Jdinis8/MmaDiff/main/.github/workflows/mmadiff.yml -o .github/workflows/mmadiff.yml
+git add .github/workflows/mmadiff.yml
 git commit -m "Enable plain-text notebook diffs"
 git push
 ```
@@ -33,7 +37,7 @@ You never need to merge or pull the generated branch.
 ## Optional Markdown
 
 To generate Markdown **alongside the text files**, change one line near the
-top of `.github/workflows/markdown.yml` from `"false"` to `"true"`.
+top of `.github/workflows/mmadiff.yml` from `"false"` to `"true"`.
 
 ```yaml
 env:
@@ -43,7 +47,6 @@ env:
 Commit and push the edited workflow. You’ll also get
 `markdown/research/orbit.md`. The Actions preview still shows only text.
 
-Upgrading from the Markdown-only workflow? Replace the YAML at the same path.
 Earlier commits stay available. The first text-only snapshot removes the old
 `.md` copies from the branch tip unless you enable the flag before pushing.
 

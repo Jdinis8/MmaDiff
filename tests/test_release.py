@@ -97,9 +97,10 @@ class ReleaseTests(unittest.TestCase):
         self.assertNotIn("diff.mmadiff", self.call("git", "config", "--local", "--list"))
 
     def test_workflow_installation(self):
+        name = ".github/workflows/mmadiff.yml"
         for _ in range(2):
-            self.call("mmadiff", "init", "--github")
-        name = ".github/workflows/markdown.yml"
+            self.assertIn(name, self.call("mmadiff", "init", "--github"))
+        self.assertIn(f'"{name}"', (ROOT / name).read_text(encoding="utf-8"))
         dest = self.root / name
         self.assertEqual(
             dest.read_text(encoding="utf-8"), (ROOT / name).read_text(encoding="utf-8")
@@ -108,6 +109,16 @@ class ReleaseTests(unittest.TestCase):
         dest.write_text("custom", encoding="utf-8")
         self.call("mmadiff", "init", "--github", fail=True)
         self.assertEqual(dest.read_text(), "custom")
+
+    def test_workflow_upgrade_avoids_duplicate_publishers(self):
+        legacy = self.root / ".github/workflows/markdown.yml"
+        legacy.parent.mkdir(parents=True)
+        legacy.write_bytes((ROOT / ".github/workflows/mmadiff.yml").read_bytes())
+        self.assertIn("markdown.yml", self.call("mmadiff", "init", "--github", fail=True))
+        self.assertFalse(legacy.with_name("mmadiff.yml").exists())
+        legacy.write_text("name: Check Markdown")
+        self.call("mmadiff", "init", "--github")
+        self.assertEqual(legacy.read_text(), "name: Check Markdown")
 
     def test_shared_preferences(self):
         self.save("2", "1")

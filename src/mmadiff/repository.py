@@ -28,10 +28,16 @@ def initialize(github=False):
     root = Path(_git("rev-parse", "--show-toplevel"))
     if github:
         folder = root / ".github" / "workflows"
-        target = folder / "markdown.yml"
+        target = folder / "mmadiff.yml"
         if any(p.is_symlink() for p in (folder.parent, folder, target)):
             raise ValueError("Refusing to install a workflow through a symbolic link")
-        template = files("mmadiff").joinpath("markdown.yml").read_text(encoding="utf-8")
+        legacy = folder / "markdown.yml"
+        if legacy.is_file() and not legacy.is_symlink() and b"MMADIFF_SYNC" in legacy.read_bytes():
+            raise ValueError(
+                "Found the old MmaDiff workflow at .github/workflows/markdown.yml. "
+                "Save settings and remove it before installing .github/workflows/mmadiff.yml."
+            )
+        template = files("mmadiff").joinpath(target.name).read_text(encoding="utf-8")
         folder.mkdir(parents=True, exist_ok=True)
         if target.exists():
             if target.read_text(encoding="utf-8") != template:
@@ -39,7 +45,7 @@ def initialize(github=False):
         else:
             with target.open("x", encoding="utf-8") as stream:
                 stream.write(template)
-        return "Workflow ready. Commit and push .github/workflows/markdown.yml to enable it."
+        return "Workflow ready. Commit and push .github/workflows/mmadiff.yml to enable it."
 
     driver = _driver()
     current = subprocess.run(

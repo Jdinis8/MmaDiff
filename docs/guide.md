@@ -25,7 +25,7 @@ precedence over the corresponding file settings.
 ## GitHub exports
 
 The workflow writes plain text to `text/` by default. Change the existing
-`MMADIFF_MARKDOWN` line under `env` in `.github/workflows/markdown.yml`
+`MMADIFF_MARKDOWN` line under `env` in `.github/workflows/mmadiff.yml`
 to `MMADIFF_MARKDOWN: "true"` to add `markdown/` copies. The branch keeps
 earlier commits when you switch formats. The Actions preview compares only
 `.txt` files. A single push with several commits produces a combined diff.

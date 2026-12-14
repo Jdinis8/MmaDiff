@@ -6,7 +6,7 @@ on:
     paths:
       - "**/*.nb"
       - ".mmadiff.toml"
-      - ".github/workflows/markdown.yml"
+      - ".github/workflows/mmadiff.yml"
       - "src/mmadiff/**"
   workflow_dispatch:
 

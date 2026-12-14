@@ -9,7 +9,7 @@ import textwrap
 import unittest
 from pathlib import Path
 
-WORKFLOW = Path(__file__).resolve().parents[1] / ".github/workflows/markdown.yml"
+WORKFLOW = Path(__file__).resolve().parents[1] / ".github/workflows/mmadiff.yml"
 
 
 @unittest.skipUnless(sys.platform == "linux" and shutil.which("git"), "Linux Actions job")

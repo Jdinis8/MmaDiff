@@ -2,8 +2,8 @@
 
 ## Verify the candidate
 
-1. Check the version in `setup.cfg`. Review `git status --short` and include the new Python modules, tests, docs, `MANIFEST.in` and the packaged workflow. Keep the copy in `src/mmadiff/markdown.yml` identical to `.github/workflows/markdown.yml`. The test suite checks for drift.
-2. Push the release commit and wait for the Linux, macOS, Windows, lint and distribution checks. Verify the Markdown workflow summary on a notebook change.
+1. Check the version in `setup.cfg`. Review `git status --short` and include the new Python modules, tests, docs, `MANIFEST.in` and the packaged workflow. Keep the copy in `src/mmadiff/mmadiff.yml` identical to `.github/workflows/mmadiff.yml`. The test suite checks for drift.
+2. Push the release commit and wait for the Linux, macOS, Windows, lint and distribution checks. Verify the plain-text diff in the workflow summary on a notebook change.
 3. Download **python-distributions** from that exact commit's Tests run. Extract its two files into an empty `dist/` directory. Install the wheel in a fresh environment and try `mmadiff diff` on a notebook commit. The wheel must include the GitHub template.
 
 To reproduce the automated build from a clean checkout, use a fresh virtual environment.
