@@ -24,7 +24,7 @@ class RenderTests(unittest.TestCase):
         self.assertIn("The eccentric anomaly is u.", to_diff(cells))
         code = to_diff(cells)
         self.assertIn("r = a (1 - e Cos[u])", code)
-        self.assertIn("n = Sqrt[G M / a^3]", code)
+        self.assertIn("n = Sqrt[(G M)/a^3]", code)
 
     def test_compound_power(self):
         source = 'BoxData[SuperscriptBox[RowBox[{"a","+","b"}],"2"]]'
@@ -58,7 +58,7 @@ class RenderTests(unittest.TestCase):
         cmd = ["mmadiff", "convert", path]
         text = subprocess.check_output(cmd, text=True)
         self.assertEqual(text, subprocess.check_output(["mmadiff", "textconv", path], text=True))
-        self.assertIn("n = Sqrt[G M / a^3]", text)
+        self.assertIn("n = Sqrt[(G M)/a^3]", text)
         self.assertNotIn("\x60\x60\x60", text)
         self.assertNotIn("$", text)
 

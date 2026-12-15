@@ -62,7 +62,7 @@ class ExpressionTests(unittest.TestCase):
     def test_nested_fallback_inside_fraction(self):
         text = render('FractionBox[OpaqueBox["u"],RowBox[{"a","+","b"}]]')
         self.assertIn("SHA-256", text)
-        self.assertTrue(text.endswith(" / (a + b)"))
+        self.assertTrue(text.endswith("/(a + b)"))
 
     def test_graphic_in_row_keeps_siblings(self):
         cell = Cell((1,), "Output", 'BoxData[RowBox[{"plot",":",GraphicsBox[{}]}]]')

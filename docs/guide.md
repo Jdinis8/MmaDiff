@@ -162,7 +162,7 @@ mmadiff convert tests/notebooks/orbit.nb -o orbit.txt
 ```
 
 Without `-o`, the command prints the text to the terminal. The orbit example
-includes `n = Sqrt[G M / a^3]`. To get the same text from Python, use
+includes `n = Sqrt[(G M)/a^3]`. To get the same text from Python, use
 
 ```python
 from mmadiff.notebook import read_notebook
@@ -226,10 +226,10 @@ The counts measure formatting coverage, not algebraic equivalence.
 
 The formatter handles ordinary arithmetic precedence, explicit line breaks,
 rectangular grids, common matrix wrappers, Mathematica messages and some
-legacy box syntax. For example, the orbit input becomes `n = Sqrt[G M / a^3]`.
-Formatting can change the internal grouping of held expressions. For example,
-`(G M) / a^3` and `G M / a^3` evaluate identically but have distinct trees
-inside `HoldComplete`. Use `inspect --json` to compare original box contents
+legacy box syntax. For example, the orbit input becomes `n = Sqrt[(G M)/a^3]`.
+Compound fractions keep explicit grouping, e.g. `(a + b)/(c + d)`. Short decimal
+literals omit a lone machine precision marker. Explicit precision and accuracy
+remain visible. Use `--raw` for the original number tokens. Use `inspect --json` to compare original box contents
 or `git diff --no-textconv` to audit the full notebook, including options.
 
 ### Review graphics changes
