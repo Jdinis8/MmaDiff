@@ -82,14 +82,32 @@ def initialize(github=False):
     return "Notebook review enabled in this clone. Try git diff or git show HEAD."
 
 
-def show(commit, flags):
-    """Use a temporary attributes file so a first review needs no init."""
+def _resolve(commit):
     try:
-        rev = _git("rev-parse", "--verify", "--quiet", "--end-of-options", commit + "^{commit}")
+        return _git("rev-parse", "--verify", "--quiet", "--end-of-options", commit + "^{commit}")
     except subprocess.CalledProcessError as exc:
         raise ValueError(
             f"Cannot resolve {commit!r}. Run inside a Git repository with a commit."
         ) from exc
+
+
+def show(
+    commit, flags, *, end=None, staged=False, working=False, path=None, section=None, stat=False
+):
+    """Use temporary attributes so all review modes work without init."""
+    if path is not None and not path.endswith(".nb"):
+        raise ValueError("--file expects a .nb notebook path")
+    if section is not None and not section.strip():
+        raise ValueError("--section expects a heading")
+    if end:
+        action = ["diff"]
+        revisions = [_resolve(commit), _resolve(end)]
+    elif staged or working:
+        action = ["diff", "--cached"] if staged else ["diff"]
+        revisions = []
+    else:
+        action = ["show", "--format=", "--root", "--diff-merges=first-parent"]
+        revisions = [_resolve(commit or "HEAD")]
     with tempfile.TemporaryDirectory() as tmp:
         attrs = Path(tmp) / "attributes"
         attrs.write_text(_RULE + "\n", encoding="utf-8")
@@ -101,18 +119,16 @@ def show(commit, flags):
             f"diff.mmadiff.textconv={_driver(flags)}",
             "-c",
             f"diff.mmadiff.xfuncname={SECTION_PATTERN}",
-            "show",
+            *action,
             "--full-index",
             "--diff-algorithm=histogram",
-            "--format=",
-            "--root",
-            "--diff-merges=first-parent",
+            "--no-renames" if stat else "--find-renames",
             "--no-ext-diff",
             "--textconv",
             "--no-color",
-            rev,
+            *revisions,
             "--",
-            ":(top,glob)**/*.nb",
+            ":(literal)" + path if path else ":(top,glob)**/*.nb",
         ]
-        if not write_review(cmd, sys.stdout.buffer, notebooks=True):
+        if not write_review(cmd, sys.stdout.buffer, notebooks=True, stat=stat, section=section):
             print("No notebook changes in the selected view.")

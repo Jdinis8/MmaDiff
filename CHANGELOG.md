@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0
+
+- Compare two revisions or review staged and unstaged notebook edits without setup.
+- Limit the review to a file or section and use `--stat` for cell counts.
+
 ## 0.6.0
 
 - Show up to three localized changes per formula, including edits on different lines.

@@ -90,6 +90,48 @@ class ReleaseTests(unittest.TestCase):
         self.commit()
         self.assertIn("Cells: 1 removed", self.call("mmadiff", "diff"))
 
+    def test_revision_range_and_index(self):
+        self.save("2", "1")
+        self.commit()
+        self.save("3", "2")
+        self.commit()
+        self.save("4", "3")
+        self.call("git", "add", ".")
+        self.save("5", "4")
+        for args, before, after in [
+            (("HEAD~1", "HEAD"), 2, 3),
+            (("--staged",), 3, 4),
+            (("--working",), 4, 5),
+        ]:
+            with self.subTest(args=args):
+                result = self.call("mmadiff", "diff", *args)
+                self.assertIn(f"-x^{before}\n+x^{after}", result)
+                summary = self.call("mmadiff", "diff", *args, "--stat")
+                self.assertEqual(summary.strip(), "equations/a file.nb  1 modified")
+        self.call("mmadiff", "diff", "--staged", "HEAD", fail=True)
+        self.call("mmadiff", "diff", "--working", "--staged", fail=True)
+
+    def test_filters(self):
+        other = self.root / "other.nb"
+        for i in [1, 2]:
+            self.src.write_text(
+                'Notebook[{Cell["Gravity","Section"],Cell["Sub","Subsection"],Cell["orbit'
+                + str(i)
+                + '","Text"],Cell["Other","Section"],Cell["rest'
+                + str(i)
+                + '","Text"]}]',
+                encoding="utf-8",
+            )
+            other.write_text(f'Notebook[{{Cell["else{i}","Text"]}}]', encoding="utf-8")
+            self.commit()
+        path = self.src.relative_to(self.root).as_posix()
+        result = self.call("mmadiff", "diff", "--file", path, "--section", "gravity")
+        self.assertIn("+orbit2", result)
+        self.assertNotIn("rest2", result)
+        self.assertNotIn("else2", result)
+        self.assertIn("No notebook changes", self.call("mmadiff", "diff", "--section", "absent"))
+        self.call("mmadiff", "diff", "--file", "notes.py", fail=True)
+
     def test_section_and_move_in_review(self):
         for order in ("abcdefghijk", "abdefghijkc"):
             inputs = ",".join(f'Cell[BoxData["{v}"],"Input"]' for v in order)
