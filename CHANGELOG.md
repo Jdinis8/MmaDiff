@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
+
+- Group compound fractions, separate comments from code and expand Unicode notation, including distinct phi variants.
+- Hide redundant machine markers on short decimals while preserving precision and accuracy settings.
 
 - Preserve surrounding code when an unsupported nested expression needs a fingerprint.
 - Read legacy multiline inputs, fixed display labels, derivative tags and quoted box fragments.

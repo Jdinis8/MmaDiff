@@ -42,6 +42,19 @@ _CHARACTERS = {
     "Dash": "–",
     "LongDash": "—",
     "Ellipsis": "…",
+    "LeoSign": "♌",
+    "LeftDoubleBracket": "〚",
+    "RightDoubleBracket": "〛",
+    "LeftFloor": "⌊",
+    "RightFloor": "⌋",
+    "LeftCeiling": "⌈",
+    "RightCeiling": "⌉",
+    "DoubleVerticalBar": "∥",
+    "CurlyTheta": "ϑ",
+    "CurlyPhi": "φ",
+    "CurlyPi": "ϖ",
+    "CurlyRho": "ϱ",
+    "Equal": "==",
     "Infinity": "∞",
     "Integral": "∫",
     "Sum": "∑",
@@ -89,6 +102,9 @@ for _name, _letter in {
     "EHat": "ê",
     "IAcute": "í",
     "NTilde": "ñ",
+    "ODoubleDot": "ö",
+    "ADoubleDot": "ä",
+    "UDoubleDot": "ü",
     "OAcute": "ó",
     "OHat": "ô",
     "OTilde": "õ",
@@ -96,12 +112,14 @@ for _name, _letter in {
 }.items():
     _CHARACTERS[_name] = _letter
     _CHARACTERS["Capital" + _name] = _letter.upper()
-for _name, _letter in zip(_GREEK, "αβγδεζηθικλμνξπρστυφχψω", strict=True):
+for _name, _letter in zip(_GREEK, "αβγδεζηθικλμνξπρστυϕχψω", strict=True):
     _CHARACTERS[_name.title()] = _letter
     _CHARACTERS["Capital" + _name.title()] = _letter.upper()
 
 # Some mathematical alphabets use older Unicode symbols (e.g. ℒ and ℝ).
 for _style, _alphabet in {
+    "GothicCapital": "𝔄𝔅ℭ𝔇𝔈𝔉𝔊ℌℑ𝔍𝔎𝔏𝔐𝔑𝔒𝔓𝔔ℜ𝔖𝔗𝔘𝔙𝔚𝔛𝔜ℨ",
+    "Gothic": "𝔞𝔟𝔠𝔡𝔢𝔣𝔤𝔥𝔦𝔧𝔨𝔩𝔪𝔫𝔬𝔭𝔮𝔯𝔰𝔱𝔲𝔳𝔴𝔵𝔶𝔷",
     "ScriptCapital": "𝒜ℬ𝒞𝒟ℰℱ𝒢ℋℐ𝒥𝒦ℒℳ𝒩𝒪𝒫𝒬ℛ𝒮𝒯𝒰𝒱𝒲𝒳𝒴𝒵",
     "Script": "𝒶𝒷𝒸𝒹ℯ𝒻ℊ𝒽𝒾𝒿𝓀𝓁𝓂𝓃ℴ𝓅𝓆𝓇𝓈𝓉𝓊𝓋𝓌𝓍𝓎𝓏",
     "DoubleStruckCapital": "𝔸𝔹ℂ𝔻𝔼𝔽𝔾ℍ𝕀𝕁𝕂𝕃𝕄ℕ𝕆ℙℚℝ𝕊𝕋𝕌𝕍𝕎𝕏𝕐ℤ",
@@ -150,9 +168,10 @@ class _DerivativeOrder(str):
 
 
 class _Boxes(_Cursor):
-    def __init__(self, source, *, raw=False):
+    def __init__(self, source, *, raw=False, numbers=False):
         super().__init__(source)
         self.raw = raw
+        self.numbers = numbers and not raw
         self.partials = []
 
     def grid(self):
@@ -261,7 +280,8 @@ class _Boxes(_Cursor):
             raise NotebookError("missing box")
         self.take(head)
         if head.startswith('"'):
-            return _string(head)
+            value = _string(head)
+            return code.number(value) if self.numbers else value
         if head.startswith(r"\("):
             # Legacy notebooks also put individually escaped lines in BoxData lists.
             value = head[2:-2]
@@ -362,7 +382,7 @@ class _Boxes(_Cursor):
 
 
 def _content(cell: Cell, raw: bool, partials) -> str:
-    boxes = _Boxes(cell.content, raw=raw)
+    boxes = _Boxes(cell.content, raw=raw, numbers=cell.style in ("Code", "Input", "Output"))
     value = boxes.render(partial=False)
     partials.extend(boxes.partials)
     if boxes.token:

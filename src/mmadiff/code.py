@@ -57,8 +57,19 @@ def _operand(value, level):
     return f"({value})" if strength < level else value
 
 
+_MACHINE = re.compile(r"([0-9]+\.[0-9]*|\.[0-9]+)`(\*\^[+-]?[0-9]+)?")
+
+
+def number(value):
+    # A short decimal already implies machine precision. Never round, shorten
+    # significant digits, or remove explicit precision or accuracy annotations.
+    if "`" in value and (match := _MACHINE.fullmatch(value)) and len(match[1]) <= 16:
+        return match[1] + (match[2] or "")
+    return value
+
+
 def fraction(a, b):
-    return _Expression(f"{_operand(a, _PRODUCT)} / {_operand(b, _PRODUCT + 1)}", _PRODUCT)
+    return _Expression(f"{_operand(a, _PRODUCT + 1)}/{_operand(b, _PRODUCT + 1)}", _PRODUCT)
 
 
 def power(a, b):
@@ -125,7 +136,28 @@ def prime(base, mark):
     return _Expression(_operand(base, _ATOM) + mark, _ATOM)
 
 
+def _comments(parts):
+    """Treat a balanced comment as one unit, including nested comments."""
+    result = []
+    depth = 0
+    for i, part in enumerate(parts):
+        if part == "(*":
+            if not depth:
+                start = i
+            depth += 1
+        elif depth and part == "*)":
+            depth -= 1
+            if not depth:
+                body = "".join(parts[start + 1 : i]).strip(" ")
+                result.append(f"(* {body} *)")
+        elif not depth:
+            result.append(part)
+    return parts if depth else result
+
+
 def row(parts):
+    if "(*" in parts:
+        parts = _comments(parts)
     if len(parts) < 2:
         return parts[0] if parts else ""
     breaks = _breaks(parts)
@@ -135,6 +167,13 @@ def row(parts):
     for i, part in enumerate(parts):
         left = parts[i - 1] if i else ""
         right = parts[i + 1] if i + 1 < len(parts) else ""
+        if (
+            out
+            and (part.startswith("(*") or left.endswith("*)"))
+            and not out[-1].endswith((" ", "\n"))
+            and not part.startswith((" ", "\n", ",", ";"))
+        ):
+            out.append(" ")
         if part in ("]", "}", ")"):
             depth = max(0, depth - 1)
         if part == "\n":

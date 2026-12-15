@@ -17,9 +17,9 @@ def code(box):
 class ConversionTests(unittest.TestCase):
     def test_precedence(self):
         for source, expected in [
-            ('FractionBox["a",RowBox[{"b"," ","c"}]]', "a / (b c)"),
-            ('FractionBox[RowBox[{"a","+","b"}],SuperscriptBox["x","2"]]', "(a + b) / x^2"),
-            ('SuperscriptBox[FractionBox["a","b"],"2"]', "(a / b)^2"),
+            ('FractionBox["a",RowBox[{"b"," ","c"}]]', "a/(b c)"),
+            ('FractionBox[RowBox[{"a","+","b"}],SuperscriptBox["x","2"]]', "(a + b)/x^2"),
+            ('SuperscriptBox[FractionBox["a","b"],"2"]', "(a/b)^2"),
             ('SuperscriptBox[SuperscriptBox["x","2"],"3"]', "(x^2)^3"),
             ('RowBox[{"x","-",RowBox[{"y","-","z"}]}]', "x - (y - z)"),
             ('RowBox[{"-","x","+","y"}]', "-x + y"),
@@ -47,7 +47,7 @@ class ConversionTests(unittest.TestCase):
         for name in ("InvisibleTimes", "InvisibleSpace", "VeryThinSpace"):
             row = r'RowBox[{"a","\[' + name + ']","b"}]'
             self.assertEqual(code(row), "a b")
-            self.assertEqual(code(f'FractionBox["x",{row}]'), "x / (a b)")
+            self.assertEqual(code(f'FractionBox["x",{row}]'), "x/(a b)")
 
     def test_simple_scripts_and_grouping(self):
         for source, expected in [
@@ -81,8 +81,8 @@ class ConversionTests(unittest.TestCase):
     def test_matrix(self):
         grid = 'GridBox[{{"1","2"},{"3",FractionBox["1","2"]}}]'
         cell = Cell((1,), "Output", f"BoxData[TagBox[{grid}, MatrixForm]]")
-        self.assertIn("{{1, 2}, {3, 1 / 2}}", to_diff([cell]))
-        self.assertEqual(code(grid), "{{1, 2}, {3, 1 / 2}}")
+        self.assertIn("{{1, 2}, {3, 1/2}}", to_diff([cell]))
+        self.assertEqual(code(grid), "{{1, 2}, {3, 1/2}}")
 
     def test_message(self):
         body = 'TemplateBox[{"Foo","bad","Missing value",2,4},"MessageTemplate2"]'
@@ -119,3 +119,28 @@ class ConversionTests(unittest.TestCase):
             self.assertIn("SHA-256", result)
             self.assertNotIn(source, result)
             self.assertIn(source, to_diff([Cell((1,), "Output", source)], raw=True))
+
+    def test_fraction_grouping(self):
+        self.assertEqual(
+            code('FractionBox[RowBox[{"a","+","b"}],RowBox[{"c","+","d"}]]'), "(a + b)/(c + d)"
+        )
+        self.assertEqual(code('FractionBox[FractionBox["a","b"],"c"]'), "(a/b)/c")
+        self.assertEqual(code('FractionBox["a",FractionBox["b","c"]]'), "a/(b/c)")
+
+    def test_precision_is_visible(self):
+        self.assertEqual(code('"1.25`*^-9"'), "1.25*^-9")
+        for literal in ("1.25`20", "1.25``4", "1`", "0.1234567891234567`", '"1.25`"'):
+            self.assertEqual(code(json.dumps(literal)), literal)
+        self.assertIn("1.25`", to_diff([Cell((1,), "Input", 'BoxData["1.25`"]')], raw=True))
+
+        self.assertIn("1.25`", to_diff([Cell((1,), "Text", '"1.25`"')]))
+
+    def test_comments_and_literals(self):
+        self.assertEqual(code('RowBox[{"a","(*","note","*)","b"}]'), "a (* note *) b")
+        self.assertEqual(code('RowBox[{"(*","a","(*","b","*)","c","*)"}]'), "(* a(*b*)c *)")
+        self.assertEqual(code('RowBox[{"(*","x","-","y","*)"}]'), "(* x-y *)")
+        self.assertEqual(code(json.dumps('"(*literal*)"')), '"(*literal*)"')
+
+    def test_named_math_characters(self):
+        self.assertEqual(code(r'RowBox[{"\[Phi]","\[Equal]","\[CurlyPhi]"}]'), "ϕ == φ")
+        self.assertEqual(code(r'"\[GothicCapitalD]\[LeoSign]\[CurlyTheta]"'), "𝔇♌ϑ")
