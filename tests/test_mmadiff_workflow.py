@@ -9,7 +9,8 @@ import textwrap
 import unittest
 from pathlib import Path
 
-WORKFLOW = Path(__file__).resolve().parents[1] / ".github/workflows/mmadiff.yml"
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOW = ROOT / ".github/workflows/mmadiff.yml"
 
 
 @unittest.skipUnless(sys.platform == "linux" and shutil.which("git"), "Linux Actions job")
@@ -43,8 +44,79 @@ class PublishTests(unittest.TestCase):
         self.git("commit", "-qm", title)
         self.git("push", "-q", "origin", "HEAD")
 
+    def test_standalone_and_action_publish_identically(self):
+        embedded = textwrap.dedent(WORKFLOW.read_text().split("        run: |\n")[-1])
+        self.assertEqual(embedded, (ROOT / "scripts/sync.sh").read_text())
+
+    def test_action_rejects_unsafe_events_before_install(self):
+        defaults = dict(
+            os.environ,
+            MODE="sync",
+            GITHUB_EVENT_NAME="push",
+            GITHUB_REF_TYPE="branch",
+            GITHUB_REF_NAME="main",
+            DEFAULT_BRANCH="main",
+            DELETED="false",
+            GITHUB_STEP_SUMMARY=str(self.root / "summary"),
+            MMADIFF_OUTPUTS="",
+            MMADIFF_FINGERPRINTS="",
+        )
+        for settings, message in [
+            ({"MODE": "invalid"}, "mode must"),
+            ({"MODE": "review"}, "pull_request"),
+            (
+                {
+                    "MODE": "review",
+                    "GITHUB_EVENT_NAME": "pull_request",
+                    "BASE_SHA": "",
+                    "HEAD_SHA": "",
+                },
+                "base and head",
+            ),
+            (
+                {
+                    "MODE": "review",
+                    "GITHUB_EVENT_NAME": "pull_request",
+                    "BASE_SHA": "1" * 40,
+                    "HEAD_SHA": "2" * 40,
+                },
+                "fetch-depth: 0",
+            ),
+            ({"GITHUB_EVENT_NAME": "pull_request"}, "Sync requires"),
+            ({"GITHUB_EVENT_NAME": "pull_request_target"}, "Sync requires"),
+            ({"GITHUB_REF_TYPE": "tag"}, "live branch"),
+            ({"DELETED": "true"}, "live branch"),
+            ({"MMADIFF_OUTPUTS": "maybe"}, "true or false"),
+        ]:
+            with self.subTest(settings=settings):
+                result = subprocess.run(
+                    ["bash", ROOT / "scripts/action.sh"],
+                    cwd=self.repo,
+                    env=defaults | settings,
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(message, result.stderr)
+        for branch in ("MmaDiff", "mmadiff/topic"):
+            result = subprocess.check_output(
+                ["bash", ROOT / "scripts/action.sh"],
+                cwd=self.repo,
+                env=defaults | {"GITHUB_REF_NAME": branch},
+                text=True,
+            )
+            self.assertIn("Skipping generated branch", result)
+        self.save("Next")
+        self.git("checkout", "-q", "--detach", "HEAD~1")
+        subprocess.run(
+            ["bash", ROOT / "scripts/action.sh"], cwd=self.repo, env=defaults, check=True
+        )
+        self.assertIn("Skipping stale checkout", (self.root / "summary").read_text())
+        self.assertEqual(self.remote_git("branch", "--list", "MmaDiff"), "")
+
     def publish(self, success=True, **settings):
-        script = textwrap.dedent(WORKFLOW.read_text().split("        run: |\n")[-1])
+        script = (ROOT / "scripts/sync.sh").read_text()
         env = dict(
             os.environ,
             DEFAULT_BRANCH="main",

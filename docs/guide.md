@@ -39,13 +39,47 @@ precedence over the corresponding file settings.
 
 ## GitHub exports
 
+The [quick start](../README.md#github-setup) assumes your default branch is
+`main`. Substitute its name if needed. The Action runs on Linux with Bash,
+Git and Python 3.10+ and installs MmaDiff in a temporary virtual environment.
+Use `actions/setup-python` first on runners without a suitable Python.
+The examples follow `@main`. Pin the Action to a reviewed commit containing
+both modes for reproducible runs.
+
+| Action input | Default | Purpose |
+|---|---|---|
+| `mode` | `review` | Use `review` on pull requests or `sync` on branch pushes and manual runs. |
+| `output-dir` | `text` | Relative destination on the generated branch, for sync only. |
+| `include-outputs` | unset | Review includes saved results and sync omits them by default. Use `false` to hide saved results and diagnostics. |
+| `fingerprints` | unset | Use `false` to show full graphics source. |
+| `exclude` | empty | Skip repository-relative paths or globs, one per line. |
+
+Sync needs `contents: write` and checkout credentials. Reserve generated
+branch names for MmaDiff. Sync ignores its own generated branches and skips
+stale checkouts. For frequent pushes, use the copyable workflow below with
+per-branch concurrency.
+
+### Copyable workflow
+
+To install the configurable all-branch workflow from the repository root,
+run the following once instead of adding the quick start.
+
+```sh
+mkdir -p .github/workflows
+curl -fsSL https://raw.githubusercontent.com/Jdinis8/MmaDiff/main/.github/workflows/mmadiff.yml -o .github/workflows/mmadiff.yml
+git add .github/workflows/mmadiff.yml
+git commit -m "Enable notebook diffs"
+git push
+```
+
+
 The workflow publishes only `.txt` files under `text/`. The first sync after
 an upgrade replaces the generated snapshot and preserves earlier commits.
 A single push with several commits produces a combined diff.
 
 ## Optional settings
 
-On GitHub, open **Settings → Secrets and variables → Actions → Variables**.
+For the copyable workflow, open **Settings → Secrets and variables → Actions → Variables**.
 After changing a variable, run **Actions → Sync notebook diffs → Run workflow**
 to apply it without editing a notebook.
 
@@ -84,13 +118,34 @@ after renames or deletions. It refuses to replace unmarked files.
 
 ## Review a pull request on GitHub
 
+Save this as `.github/workflows/notebooks.yml`. The full checkout supplies
+both sides of the comparison. Review requires only read access.
+
+```yaml
+name: Notebook review
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: Jdinis8/MmaDiff@main
+        with:
+          mode: review
+```
+
 Open the pull request's **Checks** tab, select **Notebook review**, then open
 the workflow run summary. The preview shows changes to `.nb` files since the
 branches diverged. Download **notebook-review** from the run's artifacts for
 the full text diff. The preview is limited to 128 KiB and the artifact is
 kept for seven days.
 
-For optional read-only PR reviews, copy [notebooks.yml](../.github/workflows/notebooks.yml)
+For the configurable version, copy [notebooks.yml](../.github/workflows/notebooks.yml)
 to `.github/workflows/notebooks.yml`. It uses the same output, fingerprint and
 exclusion variables. The external action follows `Jdinis8/MmaDiff@main`;
 you can pin its `uses` line to a reviewed commit. Keep the full checkout

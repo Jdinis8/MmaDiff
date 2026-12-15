@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+
+- Use one GitHub Action for `sync` on branch pushes and `review` on pull requests.
+- Keep `review` as the default for existing users. Standalone sync workflows continue to work.
+- Guard sync against deleted branches, generated branches and stale checkouts.
+
 ## 1.0.0
 
 - Keep the existing commands, GitHub setup and plain-text defaults. No migration is needed from v0.5.0.
