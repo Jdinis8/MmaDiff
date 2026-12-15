@@ -1,0 +1,26 @@
+[Section] Derivatives and limits
+
+[Input]
+f⁽¹,⁰⁾[x, y] = (x + y)/Sqrt[z]
+
+[Input]
+∫[0 … ∞]f[x]ⅆx
+
+[Input]
+Piecewise[
+  x if x > 0,
+  0 if True
+]
+
+[Output]
+{
+  {1, 0, 0},
+  {0, 1, 0},
+  {0, 0, 1}
+}
+
+[Input]
+T[a,-b]
+
+[Input]
+q = ⟨Custom · SHA-256 89390adf619685ec⟩

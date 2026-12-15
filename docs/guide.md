@@ -1,5 +1,19 @@
 # MmaDiff guide
 
+## Compatibility
+
+Within 1.x, existing command names, flags, default output selection, the
+`MmaDiff` branch and the `text/` directory remain supported. Text exports
+use UTF-8 and LF endings. Local reviews include saved outputs by default.
+Notebook code is never evaluated.
+
+We check complete example exports and Git views in CI. A correction that
+changes existing output must include a regression test and a changelog entry.
+Breaking changes to commands or the default layout require a new major version.
+To keep historical output reproducible, pin `MMADIFF_REF` to a commit and
+install that same commit locally. Review summaries are estimates for people.
+Use `inspect --json` to inspect cell contents programmatically.
+
 ## Project preferences
 
 All settings are optional. Create `.mmadiff.toml` in the working tree root to share

@@ -1,0 +1,14 @@
+[Title] Keplerian orbits
+
+[Section] Radial motion
+
+[Text]
+The eccentric anomaly is u.
+
+[Input]
+r = a (1 - e Cos[u])
+
+[Section] Mean motion
+
+[Input]
+n = Sqrt[(G M)/a^3]

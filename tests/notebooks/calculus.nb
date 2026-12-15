@@ -1,0 +1,13 @@
+Notebook[{
+  Cell["Derivatives and limits", "Section"],
+  Cell[BoxData[RowBox[{
+    SuperscriptBox["f", TagBox[RowBox[{"(", RowBox[{"1", ",", "0"}], ")"}], Derivative]],
+    "[", "x", ",", "y", "]", "=",
+    FractionBox[RowBox[{"x", "+", "y"}], SqrtBox["z"]]}]], "Input"],
+  Cell[BoxData[RowBox[{SubsuperscriptBox["\[Integral]", "0", "\[Infinity]"],
+    RowBox[{"f", "[", "x", "]"}], "\[DifferentialD]", "x"}]], "Input"],
+  Cell[BoxData[RowBox[{"\[Piecewise]", GridBox[{{"x", RowBox[{"x", ">", "0"}]}, {"0", "True"}}]}]], "Input"],
+  Cell[BoxData[GridBox[{{"1","0","0"},{"0","1","0"},{"0","0","1"}}]], "Output"],
+  Cell[BoxData[InterpretationBox[StyleBox["T"], T[a,-b], Editable->False]], "Input"],
+  Cell[BoxData[RowBox[{"q", "=", CustomBox["u"]}]], "Input"]
+}]

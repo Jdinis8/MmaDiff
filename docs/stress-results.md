@@ -1,5 +1,14 @@
 # Notebook stress tests
 
+## v1.0.0 · xAct
+
+All 546 distinct notebooks passed conversion and insertion tests on Linux
+with Python 3.10. Compared with v0.5.0, 39 text exports changed. Of 30,389
+input and code cells, three required whole-cell fingerprints and none required
+partial fallbacks. Across all styles 576 cells required whole-cell fallbacks
+and 1,855 contained partial fallbacks. These tests check rendering and stability.
+They cannot establish mathematical equivalence.
+
 ## v0.5.0 · xAct
 
 All 546 xAct notebooks passed the insertion and conversion checks on Linux
