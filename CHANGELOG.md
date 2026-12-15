@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.0
+
+- Keep the existing commands, GitHub setup and plain-text defaults. No migration is needed from v0.5.0.
+- Check complete Git and export output against versioned examples in CI.
+- Define the [1.x compatibility policy](docs/guide.md#compatibility).
+
+## 0.7.0
+
+- Compare two revisions or review staged and unstaged notebook edits without setup.
+- Limit the review to a file or section and use `--stat` for cell counts.
+
 ## 0.6.0
 
 - Show up to three localized changes per formula, including edits on different lines.

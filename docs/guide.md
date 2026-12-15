@@ -1,5 +1,19 @@
 # MmaDiff guide
 
+## Compatibility
+
+Within 1.x, existing command names, flags, default output selection, the
+`MmaDiff` branch and the `text/` directory remain supported. Text exports
+use UTF-8 and LF endings. Local reviews include saved outputs by default.
+Notebook code is never evaluated.
+
+We check complete example exports and Git views in CI. A correction that
+changes existing output must include a regression test and a changelog entry.
+Breaking changes to commands or the default layout require a new major version.
+To keep historical output reproducible, pin `MMADIFF_REF` to a commit and
+install that same commit locally. Review summaries are estimates for people.
+Use `inspect --json` to inspect cell contents programmatically.
+
 ## Project preferences
 
 All settings are optional. Create `.mmadiff.toml` in the working tree root to share
@@ -115,6 +129,21 @@ Run `mmadiff diff` to see the latest commit, or `mmadiff diff HEAD~1`
 to see the preceding commit. This uses temporary Git settings and compares
 merge commits to their first parent. Use `--no-outputs` to focus on inputs
 and prose, or `--raw` to inspect fallback expressions.
+
+For other comparisons, pick one of these commands.
+
+```sh
+mmadiff diff HEAD~5 HEAD            # Compare two snapshots
+mmadiff diff --working              # Unstaged edits in tracked notebooks
+mmadiff diff --staged               # Changes ready to commit
+mmadiff diff --stat                 # Cell counts for the last commit
+mmadiff diff --file notes.nb --section "Radial motion"
+```
+
+Combine `--stat`, `--file` and `--section` with any comparison. The file path
+is relative to the current directory. A heading matches its complete title
+ignoring case, including all subsections and repeated matches. Counts refer
+to the selected view. For counts, a rename appears as a deletion and an addition.
 
 To use Git's own commands, enable the driver once per clone.
 

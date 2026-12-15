@@ -139,6 +139,22 @@ def _summary(old, new):
             yield f"Cell {j + 1}: {change}\n"
 
 
+def section_blocks(blocks, name):
+    """Match a heading and descendants until a sibling or higher heading."""
+    level = None
+    first = True
+    for block in blocks:
+        text = block.removeprefix("\n")
+        label, _, title = text.partition("] ")
+        if label.startswith("[") and label[1:] in HEADINGS:
+            rank = HEADINGS.index(label[1:])
+            if level is None or rank <= level:
+                level = rank if title.strip().casefold() == name.strip().casefold() else None
+        if level is not None:
+            yield text if first else block
+            first = False
+
+
 def capture(path, blocks):
     """Spool real cell boundaries for one review without retaining notebook source."""
     directory = os.getenv("MMADIFF_REVIEW_DIR")
@@ -170,7 +186,7 @@ def _view(oid, directory):
     return _cells(blob.decode("utf-8-sig"))
 
 
-def write_review(command, stream, *, notebooks=False):
+def write_review(command, stream, *, notebooks=False, stat=False, section=None):
     """Stream the full patch, annotating each file from Git's converted views."""
     wrote = False
     with tempfile.TemporaryDirectory() as tmp:
@@ -178,28 +194,40 @@ def write_review(command, stream, *, notebooks=False):
         directory = tmp if notebooks else None
         if directory:
             env["MMADIFF_REVIEW_DIR"] = directory
+        if section:
+            env["MMADIFF_REVIEW_SECTION"] = section
         with subprocess.Popen(command, stdout=subprocess.PIPE, env=env) as process:
             pair = None
+            filename = b""
             for line in process.stdout:
-                wrote = True
-                if match := _INDEX.match(line):
-                    # Keep long object IDs out of the human-readable review.
-                    a, b = match.groups()
-                    stream.write(b"index " + a[:12] + b".." + b[:12] + line[match.end(2) :])
-                    pair = (a, b)
-                    continue
                 if line.startswith(b"diff --git "):
                     pair = None
-                # Git can emit the index header before textconv has completed.
-                if pair and line.startswith(b"@@ "):
+                    filename = line.rstrip()
+                if match := _INDEX.match(line):
+                    a, b = pair = match.groups()
+                    line = b"index " + a[:12] + b".." + b[:12] + line[match.end(2) :]
+                elif pair and line.startswith((b"--- ", b"+++ ")):
+                    path = line[4:].rstrip()
+                    if path != b"/dev/null":
+                        filename = path[2:] if path.startswith((b"a/", b"b/")) else path
+                elif pair and line.startswith(b"@@ "):
+                    # Textconv may still be running when the index header arrives.
                     try:
                         old, new = (_view(oid, directory) for oid in pair)
                     except (ValueError, OSError, subprocess.CalledProcessError):
-                        pass
+                        notes = iter(())
                     else:
-                        stream.writelines(hint.encode() for hint in _summary(old, new))
+                        notes = _summary(old, new)
+                    if stat:
+                        counts = next(notes, "Cell counts unavailable\n").removeprefix("Cells: ")
+                        stream.write(filename + b"  " + counts.encode())
+                        wrote = True
+                    else:
+                        stream.writelines(hint.encode() for hint in notes)
                     pair = None
-                stream.write(line)
+                if not stat:
+                    stream.write(line)
+                    wrote = True
             if process.wait():
                 raise subprocess.CalledProcessError(process.returncode, command)
     return wrote

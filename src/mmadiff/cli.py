@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from collections.abc import Sequence
@@ -9,7 +10,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from . import __version__, repository
-from .changes import capture
+from .changes import capture, section_blocks
 from .notebook import NotebookError, parse_notebook, read_notebook
 from .preferences import preferences
 from .render import diff_blocks
@@ -18,15 +19,21 @@ from .sync import export, render_file, sync
 
 def _textconv(path: Path, options: dict) -> None:
     """Git supplies a working file or a temporary blob, possibly without a suffix."""
+    section = os.getenv("MMADIFF_REVIEW_SECTION")
     raw = path.read_bytes()
     try:
         cells = parse_notebook(raw.decode("utf-8-sig"))
     except (UnicodeError, NotebookError):
         # An incomplete save or a non-notebook .nb should never block git diff.
+        if section:
+            raise ValueError(f"Cannot filter sections in an invalid notebook: {path}") from None
         sys.stdout.buffer.write(raw)
     else:
         del raw
-        for block in capture(path, diff_blocks(cells, **options)):
+        blocks = diff_blocks(cells, **options)
+        if section:
+            blocks = section_blocks(blocks, section)
+        for block in capture(path, blocks):
             sys.stdout.buffer.write(block.encode("utf-8"))
 
 
@@ -38,9 +45,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command")
     diff = commands.add_parser(
-        "diff", help="Review notebook changes in the latest or a named commit"
+        "diff", help="Review commits, staged changes or unstaged notebook edits"
     )
-    diff.add_argument("commit", nargs="?", default="HEAD", help="Git commit (default HEAD)")
+    diff.add_argument("commit", nargs="?", help="Git commit (default HEAD)")
+    diff.add_argument("end", nargs="?", help="Compare the first commit to this one")
+    mode = diff.add_mutually_exclusive_group()
+    mode.add_argument("--staged", action="store_true", help="Review changes staged for commit")
+    mode.add_argument(
+        "--working", action="store_true", help="Review unstaged changes to tracked notebooks"
+    )
+    diff.add_argument("--file", help="Limit review to one notebook path")
+    diff.add_argument("--section", help="Match a heading and its subsections")
+    diff.add_argument("--stat", action="store_true", help="Only show cell counts per notebook")
     init = commands.add_parser(
         "init", help="Enable Git diffs locally or install the GitHub workflow"
     )
@@ -91,7 +107,18 @@ def main(argv: Sequence[str] | None = None) -> int:
                 )
                 if enabled
             ]
-            repository.show(args.commit, flags)
+            if args.commit and (args.staged or args.working):
+                diff.error("Use either commits or --staged/--working")
+            repository.show(
+                args.commit,
+                flags,
+                end=args.end,
+                staged=args.staged,
+                working=args.working,
+                path=args.file,
+                section=args.section,
+                stat=args.stat,
+            )
             return 0
         if args.command != "inspect":
             options = preferences()

@@ -1,7 +1,7 @@
 # Releasing MmaDiff
 
 1. Match the version in `setup.cfg` and [CHANGELOG.md](../CHANGELOG.md). Run the [xAct checks](stress-results.md) and update the results.
-2. Push the release commit. Verify all Tests jobs and the notebook sync on that commit.
+2. Check any changed files under `tests/expected/` against the notebook and document intentional differences. Push the release commit. Verify all Tests jobs and the notebook sync on that commit.
 3. Download its **python-distributions** artifact and extract it into an empty `dist/` directory. In a fresh virtual environment at the same commit, run
 
 ```sh
@@ -13,7 +13,7 @@ mmadiff --version
 python -m unittest discover -s tests
 ```
 
-4. Create a GitHub release at the verified commit with tag `v0.6.0`, the changelog entry and both tested distributions.
+4. Create a GitHub release at the verified commit with tag `v1.0.0`, the changelog entry and both tested distributions.
 
 ## Optional PyPI publication
 
@@ -24,4 +24,4 @@ Restrict that GitHub environment to `main` and enable reviewer approval if avail
 After checking the release files, manually run **Publish a GitHub release to PyPI**
 on `main` with the release tag. It uploads the wheel and source archive attached
 to that release. Pushing a tag or merging a PR alone never publishes a package.
-Verify `pipx install mmadiff==0.6.0` in a clean environment before advertising PyPI installation.
+Verify `pipx install mmadiff==1.0.0` in a clean environment before advertising PyPI installation.
