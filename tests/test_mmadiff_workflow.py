@@ -81,6 +81,20 @@ class PublishTests(unittest.TestCase):
         self.publish()
         self.assertIn("diagnostic", self.remote_git("show", "MmaDiff:text/log.txt"))
 
+    def test_section_and_move_in_summary(self):
+        for order in ("abcdefghijk", "abdefghijkc"):
+            cells = ",".join(f'Cell["{v}","Input"]' for v in order)
+            (self.repo / "my notes.nb").write_text(
+                'Notebook[{Cell["Gravity","Section"],' + cells + "}]", encoding="utf-8"
+            )
+            self.git("commit", "-qam", "Change cell order")
+            self.git("push", "-q", "origin", "HEAD")
+            self.publish()
+        summary = (self.root / "summary").read_text(encoding="utf-8")
+        self.assertIn("@@ [Section] Gravity", summary)
+        self.assertIn("Possible move [Input] cell 4 -> 12", summary)
+        self.assertNotIn("Possible move", self.remote_git("show", "MmaDiff:text/my notes.txt"))
+
     def test_history(self):
         self.publish()
         path = "text/my notes.txt"
@@ -93,8 +107,8 @@ class PublishTests(unittest.TestCase):
         self.publish()
         self.assertEqual(self.remote_git("rev-parse", "MmaDiff^"), first)
         diff = self.remote_git("diff", first, "MmaDiff")
-        self.assertIn("-Before\n+After", diff)
-        self.assertIn("-Before\n+After", (self.root / "summary").read_text())
+        self.assertIn("-[Title] Before\n+[Title] After", diff)
+        self.assertIn("-[Title] Before\n+[Title] After", (self.root / "summary").read_text())
         self.assertEqual(self.remote_git("rev-parse", "main"), self.git("rev-parse", "HEAD"))
         self.assertIn(self.remote_git("rev-parse", "MmaDiff"), (self.root / "summary").read_text())
         self.git("checkout", "-qb", "topic/demo")

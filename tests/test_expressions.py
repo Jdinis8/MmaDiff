@@ -99,6 +99,8 @@ class ExpressionTests(unittest.TestCase):
             r"Derivative],MultilineFunction->None]"
         )
         self.assertEqual(render(box), "ψ⁽⁰,²⁾")
+        higher = box.replace('"0",",","2"', '"0",",","0",",","0",",","0",",","1"')
+        self.assertEqual(render(higher), "ψ⁽⁰,⁰,⁰,⁰,¹⁾")
         self.assertEqual(render(box.replace('"0",",","2"', '"2",",","0"')), "ψ⁽²,⁰⁾")
         self.assertEqual(render('SuperscriptBox["f","2"]'), "f^2")
 

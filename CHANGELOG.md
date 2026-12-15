@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- Show the nearest heading in Git hunk headers. Rerun `mmadiff init` in existing clones.
+- Flag possible cell moves in `mmadiff diff` and Actions reviews while retaining the full diff.
+- Normalize operator spacing and wrap long sums and lists by structure. The first sync after upgrading may reformat existing exports.
+
 ## 0.3.0
 
 - Group compound fractions, separate comments from code and expand Unicode notation, including distinct phi variants.

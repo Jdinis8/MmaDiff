@@ -74,6 +74,21 @@ class ReleaseTests(unittest.TestCase):
         self.commit()
         self.assertIn("No notebook changes", self.call("mmadiff", "diff"))
 
+    def test_section_and_move_in_review(self):
+        for order in ("abcdefghijk", "abdefghijkc"):
+            inputs = ",".join(f'Cell[BoxData["{v}"],"Input"]' for v in order)
+            self.src.write_text(
+                'Notebook[{Cell["Gravity","Section"],' + inputs + "}]", encoding="utf-8"
+            )
+            self.commit()
+        patch = self.call("mmadiff", "diff")
+        self.assertIn("@@ [Section] Gravity", patch)
+        self.assertIn("Possible move [Input] cell 4 -> 12", patch)
+        self.assertIn("-c\n", patch)
+        self.assertIn("+c\n", patch)
+        self.call("mmadiff", "init")
+        self.assertIn("@@ [Section] Gravity", self.call("git", "show", "HEAD"))
+
     def test_init_is_local_and_repeatable(self):
         self.save("2", "1")
         self.commit()

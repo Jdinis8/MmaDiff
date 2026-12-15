@@ -14,7 +14,7 @@ class RenderTests(unittest.TestCase):
         cells = read_notebook(EXAMPLES / "basics.nb")
         self.assertEqual(
             to_diff(cells),
-            "[Title]\nA first calculation\n\n"
+            "[Title] A first calculation\n\n"
             "[Text]\nTry changing 2 to 3 and compare the saved result.\n\n"
             "[Input]\n2 + 2\n\n[Output]\n4\n",
         )

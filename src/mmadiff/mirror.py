@@ -8,6 +8,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from .changes import SECTION_PATTERN, write_review
 from .notebook import parse_notebook
 from .preferences import preferences
 from .preview import preview
@@ -136,11 +137,19 @@ def main():
         )
         previous = sys.argv[1]
         if previous and _git("rev-parse", previous + "^{tree}").decode().strip() != tree:
-            with tempfile.TemporaryFile() as patch:
-                subprocess.run(
+            with tempfile.TemporaryFile() as patch, tempfile.TemporaryDirectory() as tmp:
+                attrs = Path(tmp) / "attributes"
+                attrs.write_text("*.txt diff=mmadifftext\n", encoding="utf-8")
+                write_review(
                     [
                         "git",
+                        "-c",
+                        f"core.attributesFile={attrs.as_posix()}",
+                        "-c",
+                        f"diff.mmadifftext.xfuncname={SECTION_PATTERN}",
                         "diff",
+                        "--abbrev=12",
+                        "--diff-algorithm=histogram",
                         "--no-color",
                         "--no-ext-diff",
                         "--no-textconv",
@@ -150,8 +159,7 @@ def main():
                         "--",
                         "*.txt",
                     ],
-                    stdout=patch,
-                    check=True,
+                    patch,
                 )
                 if patch.tell():
                     patch.seek(0)

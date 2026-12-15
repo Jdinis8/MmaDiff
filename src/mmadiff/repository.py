@@ -9,6 +9,8 @@ import tempfile
 from importlib.resources import files
 from pathlib import Path
 
+from .changes import SECTION_PATTERN, write_review
+
 _RULE = "*.nb diff=mmadiff"
 
 
@@ -75,6 +77,8 @@ def initialize(github=False):
                 stream.write(b"\n")
             stream.write((_RULE + "\n").encode())
     _git("config", "--local", "diff.mmadiff.textconv", driver)
+    if "diff.mmadiff.xfuncname" not in _git("config", "--name-only", "--list").splitlines():
+        _git("config", "--local", "diff.mmadiff.xfuncname", SECTION_PATTERN)
     return "Notebook review enabled in this clone. Try git diff or git show HEAD."
 
 
@@ -95,7 +99,11 @@ def show(commit, flags):
             f"core.attributesFile={attrs.as_posix()}",
             "-c",
             f"diff.mmadiff.textconv={_driver(flags)}",
+            "-c",
+            f"diff.mmadiff.xfuncname={SECTION_PATTERN}",
             "show",
+            "--abbrev=12",
+            "--diff-algorithm=histogram",
             "--format=",
             "--root",
             "--diff-merges=first-parent",
@@ -106,13 +114,5 @@ def show(commit, flags):
             "--",
             ":(top,glob)**/*.nb",
         ]
-        # Stream potentially large patches without buffering them in Python.
-        with subprocess.Popen(cmd, stdout=subprocess.PIPE) as process:
-            first = process.stdout.read(1)
-            if first:
-                sys.stdout.buffer.write(first)
-                shutil.copyfileobj(process.stdout, sys.stdout.buffer)
-            if process.wait():
-                raise ValueError(f"Could not review {commit}")
-        if not first:
+        if not write_review(cmd, sys.stdout.buffer, flags=flags):
             print("No notebook changes in the selected view.")
