@@ -49,3 +49,10 @@ class ChangeTests(unittest.TestCase):
         formula = "[Code]\n" + "x" * 70 + " + α * r"
         self.assertIn('Cell 1: "α" → "β"\n', list(_summary([formula], [formula.replace("α", "β")])))
         self.assertEqual(len(list(_summary([formula], [formula + "\nmore"]))), 1)
+
+    def test_multiple_edits(self):
+        formula = "[Input]\nHamiltonian = 2 * kinetic + 3 * potential\n  + 4 * spin"
+        after = formula.replace("2", "7").replace("3", "8").replace("4", "9")
+        self.assertIn(
+            'Cell 1: "2" → "7", "3" → "8", "4" → "9"\n', list(_summary([formula], [after]))
+        )

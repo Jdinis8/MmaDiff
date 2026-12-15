@@ -133,8 +133,8 @@ unchanged cells, remaining cells of the same style are paired in order as
 edits. This is an estimate. Duplicates and simultaneous edits can make
 alignment ambiguous. Only unique unchanged cells get possible move hints.
 
-For a single changed line of at least 48 characters in an Input or Code cell,
-the review trims matching tokens and shows a short change such as
+For Input or Code cells of at least 48 characters, a review can show up to
+three short changes on matching lines, such as
 `Cell 3: "2.75" → "2.95"`. It checks the first five edits and displays up to
 five moves per file. The full patch remains available. Generated text and
 ordinary `git diff` stay free of annotations.

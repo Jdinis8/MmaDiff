@@ -172,6 +172,18 @@ class _DerivativeOrder(str):
     """A derivative tag in a superscript distinguishes orders from powers."""
 
 
+class _Grid(str):
+    def __new__(cls, rows, raw):
+        entries = ["{" + ", ".join(row) + "}" for row in rows]
+        if not raw and len(rows) >= 3:
+            text = "{\n  " + ",\n  ".join(entries) + "\n}"
+        else:
+            text = "{" + ", ".join(entries) + "}"
+        grid = super().__new__(cls, text)
+        grid.rows = rows
+        return grid
+
+
 class _Boxes(_Cursor):
     def __init__(self, source, *, raw=False, numbers=False):
         super().__init__(source)
@@ -199,7 +211,7 @@ class _Boxes(_Cursor):
         self.finish()
         if not rows:
             raise NotebookError("empty grid")
-        return "{" + ", ".join("{" + ", ".join(row) + "}" for row in rows) + "}"
+        return _Grid(rows, self.raw)
 
     def message(self):
         fields = _Cursor(self.argument())
@@ -304,6 +316,14 @@ class _Boxes(_Cursor):
                 return "".join(parts)
             # Resolve named operators before row formatting so grouping is preserved.
             if not self.raw:
+                if (
+                    len(parts) == 2
+                    and parts[0] == r"\[Piecewise]"
+                    and isinstance(parts[1], _Grid)
+                    and len(parts[1].rows[0]) == 2
+                ):
+                    cases = [f"  {value} if {condition}" for value, condition in parts[1].rows]
+                    return "Piecewise[\n" + ",\n".join(cases) + "\n]"
                 parts = [_row_token(part) for part in parts]
             return code.row(parts, raw=self.raw)
         self.take("[")
@@ -359,7 +379,7 @@ class _Boxes(_Cursor):
                 value = f"{head.removesuffix('Box')}[{base}, {lower}, {upper}]"
         elif head == "SqrtBox":
             arg = self.render()
-            value = f"Sqrt[{arg}]"
+            value = code.root(arg)
         elif head in (
             "FractionBox",
             "SuperscriptBox",
@@ -382,7 +402,7 @@ class _Boxes(_Cursor):
             elif head == "SuperscriptBox":
                 if isinstance(b, _DerivativeOrder):
                     value = code.derivative(a, b[1:-1])
-                elif not self.raw and (mark := _unicode(b)) in ("′", "″", "‴", "′′", "′′′"):
+                elif not self.raw and re.fullmatch("′+|″|‴", mark := _unicode(b)):
                     value = code.prime(a, {"′′": "″", "′′′": "‴"}.get(mark, mark))
                 else:
                     value = code.power(a, b)
@@ -392,6 +412,13 @@ class _Boxes(_Cursor):
                 and _unicode(a) in _LIMITS
             ):
                 value = f"{_unicode(a)}[{b}]"
+            elif (
+                not self.raw
+                and head == "SubscriptBox"
+                and _unicode(a) in ("∂", "∇")
+                and re.fullmatch(r"\w+(?:, *\w+)+", _unicode(b))
+            ):
+                value = f"{_unicode(a)}_{{{_unicode(b)}}}"
             elif head == "SubscriptBox" and not self.raw:
                 value = code.subscript(_unicode(a), _unicode(b))
             elif head == "OverscriptBox" and not self.raw:

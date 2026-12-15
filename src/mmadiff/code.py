@@ -69,7 +69,17 @@ def number(value):
 
 
 def fraction(a, b):
-    return _Expression(f"{_operand(a, _PRODUCT + 1)}/{_operand(b, _PRODUCT + 1)}", _PRODUCT)
+    # Preserve both sides of a nested fraction, with space around the outer division.
+    separator = " / " if isinstance(a, _Fraction) and isinstance(b, _Fraction) else "/"
+    return _Fraction(_operand(a, _PRODUCT + 1) + separator + _operand(b, _PRODUCT + 1), _PRODUCT)
+
+
+class _Fraction(_Expression):
+    """Distinguish a nested quotient from other products."""
+
+
+def root(value):
+    return _Expression(f"Sqrt[{value}]", _ATOM)
 
 
 def power(a, b):
@@ -138,6 +148,8 @@ def derivatives(value):
 
 
 def prime(base, mark):
+    if len(mark) > 1 and set(mark) == {"′"}:
+        return derivative(base, str(len(mark)))
     return _Expression(_operand(base, _ATOM) + mark, _ATOM)
 
 
