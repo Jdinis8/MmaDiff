@@ -3,6 +3,8 @@
 import re
 import unicodedata
 
+from .notebook import NotebookError, _tokens
+
 # Only remove parentheses when the surrounding operators are understood.
 _SUM, _PRODUCT, _POWER, _ATOM = 30, 40, 50, 60
 _LEVEL = {
@@ -28,6 +30,7 @@ _LEVEL = {
     "×": _PRODUCT,
     "·": _PRODUCT,
     "⊗": _PRODUCT,
+    "∧": _PRODUCT,
     "⊕": _SUM,
     "∝": 20,
     "≃": 20,
@@ -74,13 +77,48 @@ def subscript(base, index):
     return f"Subscript[{base}, {index}]"
 
 
-_ACCENTS = {".": "\u0307", "˙": "\u0307", "¨": "\u0308", "..": "\u0308", "^": "\u0302"}
+_ACCENTS = {
+    ".": "\u0307",
+    "˙": "\u0307",
+    "¨": "\u0308",
+    "..": "\u0308",
+    "^": "\u0302",
+    "→": "\u20d7",
+    "←": "\u20d6",
+}
 
 
 def overscript(base, mark):
     if len(base) == 1 and base.isalpha() and mark in _ACCENTS:
         return _Expression(unicodedata.normalize("NFC", base + _ACCENTS[mark]), _ATOM)
     return f"Overscript[{base}, {mark}]"
+
+
+_PRIMES = {"1": "′", "2": "″", "3": "‴"}
+_SUPERSCRIPT = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
+
+
+def derivative(base, orders):
+    order = orders.replace(" ", "")
+    mark = _PRIMES.get(order, f"⁽{order.translate(_SUPERSCRIPT)}⁾")
+    return prime(base, mark)
+
+
+_DERIVATIVE = re.compile(
+    r"(?<![\w$`])Derivative\[([0-9]+(?:, *[0-9]+)*)\]\[([^\W\d_](?:[^\W_]|\$)*)\]"
+)
+
+
+def derivatives(value):
+    """Abbreviate literal derivatives of named functions outside strings and comments."""
+    if "Derivative[" not in value:
+        return value
+    # The notebook tokenizer skips nested comments and keeps quoted strings intact.
+    try:
+        starts = {pos for token, pos in _tokens(value) if token == "Derivative"}
+    except NotebookError:
+        return value
+    return _DERIVATIVE.sub(lambda m: derivative(m[2], m[1]) if m.start() in starts else m[0], value)
 
 
 def prime(base, mark):
