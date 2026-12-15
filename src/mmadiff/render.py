@@ -300,7 +300,7 @@ class _Boxes(_Cursor):
             # Resolve named operators before row formatting so grouping is preserved.
             if not self.raw:
                 parts = [_row_token(part) for part in parts]
-            return code.row(parts)
+            return code.row(parts, raw=self.raw)
         self.take("[")
         if head == "GridBox":
             return self.grid()
@@ -315,7 +315,7 @@ class _Boxes(_Cursor):
             if (
                 not self.raw
                 and tag == "Derivative"
-                and re.fullmatch(r"\([0-9]+(?:, *[0-9]+)*\)", value)
+                and re.fullmatch(r"\([0-9]+(?:,\s*[0-9]+)*\)", value)
             ):
                 self.finish()
                 return _DerivativeOrder(value)
@@ -488,6 +488,9 @@ def _omitted(outputs, prints, messages):
     return omitted
 
 
+HEADINGS = ("Title", "Subtitle", "Section", "Subsection", "Subsubsection")
+
+
 def diff_blocks(
     cells: Iterable[Cell],
     *,
@@ -533,7 +536,8 @@ def diff_blocks(
                     {"path": ".".join(map(str, cell.path)), "style": cell.style, "reason": str(exc)}
                 )
             value = cell.content if raw else _summary(cell, str(exc))
-        yield f"{separator}[{cell.style or 'Cell'}]\n{value}\n"
+        joiner = " " if cell.style in HEADINGS else "\n"
+        yield f"{separator}[{cell.style or 'Cell'}]{joiner}{value}\n"
         separator = "\n"
     if report is not None:
         report["rendered"] = report["total"] - report["omitted"] - len(report["fallbacks"])

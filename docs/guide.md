@@ -124,6 +124,19 @@ git diff -- '*.nb'
 git diff --cached -- '*.nb'
 ```
 
+After upgrading, rerun `mmadiff init` to show the nearest preceding heading
+in Git hunk headers. Existing custom `diff.mmadiff.xfuncname` patterns are preserved.
+
+`mmadiff diff` and Actions reviews can also show `Possible move [Input] cell 4 -> 12`.
+Numbers count visible cells from one. Hints compare unique, unchanged Input, Code
+and Text cells by relative order. Reordering can be ambiguous, so both sides of
+the diff remain visible. Hints never appear in generated text files.
+
+RowBox expressions wrap by structure, so renaming a variable usually leaves
+neighboring lines alone. At the outermost eligible depth the formatter looks
+for two semicolons, four commas or four binary plus/minus signs, in that order.
+Explicit line breaks take precedence.
+
 Git compares the cell styles and displayed content. For example, changing
 the first operand in the sample calculation produces this hunk.
 
@@ -149,6 +162,7 @@ git diff --no-textconv -- '*.nb'
 ```
 
 To disable the local driver, run `git config --local --unset diff.mmadiff.textconv`.
+If init installed the heading pattern, run `git config --local --unset diff.mmadiff.xfuncname`.
 If init added `*.nb diff=mmadiff` to `.git/info/attributes`, remove that line as well.
 The local setting has no effect on GitHub's web diff.
 

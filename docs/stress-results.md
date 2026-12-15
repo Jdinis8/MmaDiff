@@ -1,5 +1,13 @@
 # Notebook stress tests
 
+## v0.4.0 · xAct
+
+All 546 distinct notebooks passed on Linux with Python 3.10, including
+the insertion checks for both views. Formatting changed 117 text exports
+compared with v0.3.0. Of 30,389 input and code cells, three graphics needed
+whole-cell fingerprints and none needed a partial fallback. Across all
+styles the counts remained at 576 whole-cell and 1,855 partial fallbacks.
+
 ## v0.3.0 · xAct
 
 All 546 notebooks passed on Linux with Python 3.10. Of 30,389 input and

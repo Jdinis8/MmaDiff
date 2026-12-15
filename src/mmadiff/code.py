@@ -110,13 +110,13 @@ _SUPERSCRIPT = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
 
 
 def derivative(base, orders):
-    order = orders.replace(" ", "")
+    order = "".join(orders.split())
     mark = _PRIMES.get(order, f"⁽{order.translate(_SUPERSCRIPT)}⁾")
     return prime(base, mark)
 
 
 _DERIVATIVE = re.compile(
-    r"(?<![\w$`])Derivative\[([0-9]+(?:, *[0-9]+)*)\]\[([^\W\d_](?:[^\W_]|\$)*)\]"
+    r"(?<![\w$`])Derivative\[([0-9]+(?:,\s*[0-9]+)*)\]\[([^\W\d_](?:[^\W_]|\$)*)\]"
 )
 
 
@@ -155,9 +155,34 @@ def _comments(parts):
     return parts if depth else result
 
 
-def row(parts):
+def _spacing(parts):
+    """Normalize operator padding but retain implicit multiplication."""
+    result = []
+    for part in parts:
+        if part and not part.strip(" \t"):
+            if result and result[-1] != " ":
+                result.append(" ")
+            continue
+        if result and result[-1] == " ":
+            left = result[-2]
+            if (
+                part in _LEVEL
+                or left in _LEVEL
+                or left in ("[", "(", "{", "\n")
+                or part in ("]", ")", "}", "\n")
+            ):
+                result.pop()
+        result.append(part)
+    if result and result[-1] == " ":
+        result.pop()
+    return result
+
+
+def row(parts, *, raw=False):
     if "(*" in parts:
         parts = _comments(parts)
+    if not raw and len(parts) > 1:
+        parts = _spacing(parts)
     if len(parts) < 2:
         return parts[0] if parts else ""
     breaks = _breaks(parts)
@@ -187,7 +212,8 @@ def row(parts):
             elif part in (";", ","):
                 out.append(part + (" " if right and right != "\n" else ""))
             else:
-                out.append(f" {part} ")
+                pad = "" if i - 1 in breaks else " "
+                out.append(f"{pad}{part} ")
         elif isinstance(part, _Expression):
             # Right operands of division and subtraction need grouping at equal strength.
             minimum = max(
@@ -206,7 +232,7 @@ def row(parts):
 
 def _breaks(parts):
     """Only break at actual RowBox operators, never inside strings or numbers."""
-    if sum(map(len, parts)) < 88 or any("\n" in part for part in parts):
+    if "\n" in parts:
         return set()
     candidates = []
     depth = 0
@@ -222,4 +248,12 @@ def _breaks(parts):
     if not candidates:
         return set()
     min_depth = min(candidates)[0]
-    return {i for level, i in candidates if level == min_depth}
+    # Only structural edits should affect wrapping. Keep a sign with its term.
+    outer = [i for level, i in candidates if level == min_depth]
+    for operators, minimum in ((";", 2), (",", 4), ("+-", 4)):
+        positions = {i for i in outer if parts[i] in operators}
+        if positions:
+            if len(positions) < minimum:
+                return set()
+            return {i - 1 for i in positions} if operators == "+-" else positions
+    return set()

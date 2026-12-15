@@ -2,9 +2,9 @@
 
 import os
 import re
-import subprocess
 from pathlib import Path
 
+from mmadiff.changes import SECTION_PATTERN, write_review
 from mmadiff.preview import preview
 
 
@@ -29,14 +29,18 @@ def main() -> None:
     attributes = Path(__file__).resolve().parents[1] / ".gitattributes"
     report = Path(os.environ["RUNNER_TEMP"]) / "notebooks.diff"
     with report.open("wb") as stream:
-        subprocess.run(
+        write_review(
             [
                 "git",
                 "-c",
                 f"core.attributesFile={attributes}",
                 "-c",
                 f"diff.mmadiff.textconv={driver}",
+                "-c",
+                f"diff.mmadiff.xfuncname={SECTION_PATTERN}",
                 "diff",
+                "--abbrev=12",
+                "--diff-algorithm=histogram",
                 "--no-color",
                 "--no-ext-diff",
                 "--textconv",
@@ -45,8 +49,8 @@ def main() -> None:
                 "*.nb",
                 *excluded,
             ],
-            stdout=stream,
-            check=True,
+            stream,
+            flags=driver.split(),
         )
     with (
         report.open("rb") as data,
