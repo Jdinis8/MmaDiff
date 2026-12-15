@@ -127,10 +127,21 @@ git diff --cached -- '*.nb'
 After upgrading, rerun `mmadiff init` to show the nearest preceding heading
 in Git hunk headers. Existing custom `diff.mmadiff.xfuncname` patterns are preserved.
 
-`mmadiff diff` and Actions reviews can also show `Possible move [Input] cell 4 -> 12`.
-Numbers count visible cells from one. Hints compare unique, unchanged Input, Code
-and Text cells by relative order. Reordering can be ambiguous, so both sides of
-the diff remain visible. Hints never appear in generated text files.
+Each changed file in `mmadiff diff` and Actions reviews gets a short summary.
+Numbers count visible cells from one. Exact matches are paired first. Between
+unchanged cells, remaining cells of the same style are paired in order as
+edits. This is an estimate. Duplicates and simultaneous edits can make
+alignment ambiguous. Only unique unchanged cells get possible move hints.
+
+For a single changed line of at least 48 characters in an Input or Code cell,
+the review trims matching tokens and shows a short change such as
+`Cell 3: "2.75" → "2.95"`. It checks the first five edits and displays up to
+five moves per file. The full patch remains available. Generated text and
+ordinary `git diff` stay free of annotations.
+
+Limits appear as `∫[0 … ∞]` or `∑[i = 1 … n]`. Simple paired scripts use
+`T_{μ}^{ν}` to preserve their positions. Stored interpretation expressions
+still take precedence over decorative labels.
 
 RowBox expressions wrap by structure, so renaming a variable usually leaves
 neighboring lines alone. At the outermost eligible depth the formatter looks

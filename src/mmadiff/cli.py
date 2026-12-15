@@ -9,6 +9,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from . import __version__, repository
+from .changes import capture
 from .notebook import NotebookError, parse_notebook, read_notebook
 from .preferences import preferences
 from .render import diff_blocks
@@ -25,7 +26,7 @@ def _textconv(path: Path, options: dict) -> None:
         sys.stdout.buffer.write(raw)
     else:
         del raw
-        for block in diff_blocks(cells, **options):
+        for block in capture(path, diff_blocks(cells, **options)):
             sys.stdout.buffer.write(block.encode("utf-8"))
 
 

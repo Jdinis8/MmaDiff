@@ -8,6 +8,7 @@ from string import ascii_uppercase
 from . import code
 from .notebook import Cell, NotebookError, _Cursor, _tokens
 
+_LIMITS = frozenset("∫∮∬∭∑∏∐")
 _ESCAPES = {"n": "\n", "r": "\r", "t": "\t", '"': '"', "\\": "\\", "<": "", ">": ""}
 _GREEK = [
     "alpha",
@@ -57,6 +58,10 @@ _CHARACTERS = {
     "Equal": "==",
     "Infinity": "∞",
     "Integral": "∫",
+    "ContourIntegral": "∮",
+    "DoubleIntegral": "∬",
+    "TripleIntegral": "∭",
+    "Coproduct": "∐",
     "Sum": "∑",
     "Product": "∏",
     "Del": "∇",
@@ -339,7 +344,19 @@ class _Boxes(_Cursor):
             lower = self.render()
             self.take(",")
             upper = self.render()
-            value = f"{head.removesuffix('Box')}[{base}, {lower}, {upper}]"
+            symbol = _unicode(base)
+            if not self.raw and symbol in _LIMITS:
+                value = f"{symbol}[{lower} … {upper}]"
+            elif (
+                not self.raw
+                and head == "SubsuperscriptBox"
+                and symbol.isalpha()
+                and _unicode(lower).isalnum()
+                and _unicode(upper).isalnum()
+            ):
+                value = code.scripts(symbol, lower, upper)
+            else:
+                value = f"{head.removesuffix('Box')}[{base}, {lower}, {upper}]"
         elif head == "SqrtBox":
             arg = self.render()
             value = f"Sqrt[{arg}]"
@@ -369,6 +386,12 @@ class _Boxes(_Cursor):
                     value = code.prime(a, {"′′": "″", "′′′": "‴"}.get(mark, mark))
                 else:
                     value = code.power(a, b)
+            elif (
+                not self.raw
+                and head in ("UnderscriptBox", "SubscriptBox")
+                and _unicode(a) in _LIMITS
+            ):
+                value = f"{_unicode(a)}[{b}]"
             elif head == "SubscriptBox" and not self.raw:
                 value = code.subscript(_unicode(a), _unicode(b))
             elif head == "OverscriptBox" and not self.raw:

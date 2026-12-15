@@ -102,7 +102,7 @@ def show(commit, flags):
             "-c",
             f"diff.mmadiff.xfuncname={SECTION_PATTERN}",
             "show",
-            "--abbrev=12",
+            "--full-index",
             "--diff-algorithm=histogram",
             "--format=",
             "--root",
@@ -114,5 +114,5 @@ def show(commit, flags):
             "--",
             ":(top,glob)**/*.nb",
         ]
-        if not write_review(cmd, sys.stdout.buffer, flags=flags):
+        if not write_review(cmd, sys.stdout.buffer, notebooks=True):
             print("No notebook changes in the selected view.")

@@ -91,6 +91,7 @@ class PublishTests(unittest.TestCase):
             self.git("push", "-q", "origin", "HEAD")
             self.publish()
         summary = (self.root / "summary").read_text(encoding="utf-8")
+        self.assertIn("Cells: 1 possibly moved", summary)
         self.assertIn("@@ [Section] Gravity", summary)
         self.assertIn("Possible move [Input] cell 4 -> 12", summary)
         self.assertNotIn("Possible move", self.remote_git("show", "MmaDiff:text/my notes.txt"))

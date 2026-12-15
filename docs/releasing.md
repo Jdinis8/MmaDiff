@@ -13,5 +13,15 @@ mmadiff --version
 python -m unittest discover -s tests
 ```
 
-4. Create a GitHub release at the verified commit with tag `v0.4.0`, the changelog entry and both tested distributions.
-5. For optional PyPI publication, run `python -m twine upload dist/*` with the verified files. Check `pipx install mmadiff==0.4.0` in a clean environment before advertising PyPI installation.
+4. Create a GitHub release at the verified commit with tag `v0.5.0`, the changelog entry and both tested distributions.
+
+## Optional PyPI publication
+
+Configure a PyPI trusted publisher for project `mmadiff`, owner `Jdinis8`,
+repository `MmaDiff`, workflow `publish.yml` and environment `pypi`.
+Restrict that GitHub environment to `main` and enable reviewer approval if available.
+
+After checking the release files, manually run **Publish a GitHub release to PyPI**
+on `main` with the release tag. It uploads the wheel and source archive attached
+to that release. Pushing a tag or merging a PR alone never publishes a package.
+Verify `pipx install mmadiff==0.5.0` in a clean environment before advertising PyPI installation.

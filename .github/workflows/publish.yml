@@ -1,0 +1,39 @@
+name: Publish a GitHub release to PyPI
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing GitHub release tag (vX.Y.Z)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.repository == 'Jdinis8/MmaDiff' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download the tested release files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease \
+            --jq '[.isDraft,.isPrerelease] | any' | grep -qx false
+          version=${TAG#v}
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir dist \
+            --pattern "*-$version-py3-none-any.whl" --pattern "*-$version.tar.gz"
+          shopt -s nocaseglob nullglob
+          wheels=(dist/mmadiff-"$version"-py3-none-any.whl*)
+          sources=(dist/mmadiff-"$version".tar.gz*)
+          files=(dist/*)
+          [[ ${#wheels[@]} == 1 && ${#sources[@]} == 1 && ${#files[@]} == 2 ]]
+      - uses: pypa/gh-action-pypi-publish@release/v1

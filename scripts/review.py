@@ -39,7 +39,7 @@ def main() -> None:
                 "-c",
                 f"diff.mmadiff.xfuncname={SECTION_PATTERN}",
                 "diff",
-                "--abbrev=12",
+                "--full-index",
                 "--diff-algorithm=histogram",
                 "--no-color",
                 "--no-ext-diff",
@@ -50,7 +50,7 @@ def main() -> None:
                 *excluded,
             ],
             stream,
-            flags=driver.split(),
+            notebooks=True,
         )
     with (
         report.open("rb") as data,

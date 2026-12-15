@@ -1,13 +1,16 @@
 """Notebook-aware Git hunk labels and conservative move hints."""
 
+import json
+import os
 import re
 import subprocess
+import tempfile
 from bisect import bisect_left
-from collections import Counter
+from collections import Counter, defaultdict, deque
+from pathlib import Path
 
-from .notebook import NotebookError, parse_notebook
-from .preferences import preferences
-from .render import HEADINGS, to_diff
+from .render import HEADINGS
+from .sync import TEXT_MARKER
 
 SECTION_PATTERN = r"^(\[(" + "|".join(HEADINGS) + r")\] .*)$"
 _INDEX = re.compile(rb"index ([0-9a-f]{12,64})\.\.([0-9a-f]{12,64})(?: |$)")
@@ -33,70 +36,161 @@ def _in_order(positions):
     return stable
 
 
-def moved_cells(before, after):
-    """Only consider unique whole cells that changed relative order."""
-    old, new = (_CELL.split(text.rstrip("\n")) for text in (before, after))
+def _cells(text):
+    body = text.removeprefix(TEXT_MARKER.decode()).rstrip("\n")
+    return _CELL.split(body) if body else []
+
+
+def _align(old, new):
+    """Match equal cells first, keeping repeated cells in occurrence order."""
+    available = defaultdict(list)
+    for i in reversed(range(len(old))):
+        available[old[i]].append(i)
+    pairs = [(available[cell].pop(), j) for j, cell in enumerate(new) if available.get(cell)]
+    del available
+    stable = _in_order(i for i, _ in pairs)
     counts, counts_new = Counter(old), Counter(new)
-    positions = {cell: i for i, cell in enumerate(old, 1) if counts[cell] == counts_new[cell] == 1}
-    common = [(positions[cell], i, cell) for i, cell in enumerate(new, 1) if cell in positions]
-    stable = _in_order(old_pos for old_pos, _, _ in common)
-    for index, (start, end, cell) in enumerate(common):
-        if index in stable or start == end:
+    anchors, moves = [], []
+    for k, (i, j) in enumerate(pairs):
+        if k in stable:
+            anchors.append((i, j))
+        elif i != j and counts[old[i]] == counts_new[new[j]] == 1:
+            moves.append((i + 1, j + 1, old[i].partition("]")[0] + "]"))
+    # Pair unmatched cells only within the same run between stable anchors.
+    matched_old = {i for i, _ in pairs}
+    matched_new = {j for _, j in pairs}
+    edits = []
+    start = end = 0
+    for left, right in [*anchors, (len(old), len(new))]:
+        if start == left and end == right:
+            start, end = left + 1, right + 1
             continue
-        if cell.startswith(("[Input]\n", "[Code]\n", "[Text]\n")):
-            yield start, end, cell.split("\n", 1)[0]
+        pending = defaultdict(deque)
+        for i in range(start, left):
+            if i not in matched_old:
+                pending[old[i].partition("]")[0]].append(i)
+        for j in range(end, right):
+            if j not in matched_new and (queue := pending[new[j].partition("]")[0]]):
+                edits.append((queue.popleft(), j))
+        start, end = left + 1, right + 1
+    paired = len(pairs) + len(edits)
+    return len(new) - paired, len(old) - paired, edits, moves
 
 
-def _view(oid, flags):
-    blob = subprocess.check_output(
-        ["git", "cat-file", "blob", oid.decode("ascii")], stderr=subprocess.DEVNULL
-    )
-    text = blob.decode("utf-8-sig")
-    if flags is None:
-        return text
-    options = preferences()
-    if "--no-outputs" in flags:
-        options["include_outputs"] = False
-    if "--no-fingerprints" in flags:
-        options["fingerprints"] = False
-    return to_diff(parse_notebook(text), raw="--raw" in flags, **options)
+def moved_cells(before, after):
+    return iter(_align(_cells(before), _cells(after))[3])
 
 
-def _hints(pair, flags):
-    try:
-        before, after = (_view(oid, flags) for oid in pair)
-    except (NotebookError, UnicodeError, OSError, subprocess.CalledProcessError):
+_TOKEN = re.compile(r"(?:\d+\.\d*|\.\d+|\d+)(?:\*\^[+-]?\d+)?|\w+|\s+|[^\w\s]")
+
+
+def _focus(before, after):
+    """Trim common tokens on both sides of one long changed line."""
+    prefix, _, a = before.partition("\n")
+    _, _, b = after.partition("\n")
+    if prefix not in ("[Input]", "[Code]") or max(len(a), len(b)) > 32768:
+        return None
+    old, new = a.splitlines(), b.splitlines()
+    if len(old) != len(new):
+        return None
+    changed = [(x, y) for x, y in zip(old, new, strict=True) if x != y]
+    if len(changed) != 1:
+        return None
+    x, y = changed[0]
+    if max(len(x), len(y)) < 48:
+        return None
+    left, right = _TOKEN.findall(x), _TOKEN.findall(y)
+    start = 0
+    while start < min(len(left), len(right)) and left[start] == right[start]:
+        start += 1
+    while min(len(left), len(right)) > start and left[-1] == right[-1]:
+        left.pop()
+        right.pop()
+    parts = ["".join(tokens[start:]) for tokens in (left, right)]
+    if max(map(len, parts)) > 60:
+        return None
+    return " → ".join(json.dumps(value, ensure_ascii=False) for value in parts)
+
+
+def _summary(old, new):
+    added, removed, edits, moves = _align(old, new)
+    counts = [
+        (added, "added"),
+        (removed, "removed"),
+        (len(edits), "modified"),
+        (len(moves), "possibly moved"),
+    ]
+    summary = ", ".join(f"{n} {label}" for n, label in counts if n)
+    if summary:
+        yield f"Cells: {summary}\n"
+    for i, j, style in moves[:5]:
+        yield f"Possible move {style} cell {i} -> {j}\n"
+    for i, j in edits[:5]:
+        if change := _focus(old[i], new[j]):
+            yield f"Cell {j + 1}: {change}\n"
+
+
+def capture(path, blocks):
+    """Spool real cell boundaries for one review without retaining notebook source."""
+    directory = os.getenv("MMADIFF_REVIEW_DIR")
+    if not directory:
+        yield from blocks
         return
-    for old, new, style in moved_cells(before, after):
-        yield f"Possible move {style} cell {old} -> {new}\n".encode()
+    oid = (
+        subprocess.check_output(["git", "hash-object", "--no-filters", "--", str(path)])
+        .decode()
+        .strip()
+    )
+    with (Path(directory) / oid).open("w", encoding="utf-8") as cache:
+        for block in blocks:
+            cache.write(
+                json.dumps(block.removeprefix("\n").removesuffix("\n"), ensure_ascii=False) + "\n"
+            )
+            yield block
 
 
-def write_review(command, stream, *, flags=None):
-    """Stream Git's patch. Revisit blobs only for files with matching changed lines."""
-    pair = None
-    removed = set()
-    added = set()
+def _view(oid, directory):
+    if not oid.strip(b"0"):
+        return []
+    if directory:
+        with (Path(directory) / oid.decode()).open(encoding="utf-8") as stream:
+            return [json.loads(line) for line in stream]
+    blob = subprocess.check_output(
+        ["git", "cat-file", "blob", oid.decode()], stderr=subprocess.DEVNULL
+    )
+    return _cells(blob.decode("utf-8-sig"))
+
+
+def write_review(command, stream, *, notebooks=False):
+    """Stream the full patch, annotating each file from Git's converted views."""
     wrote = False
-    with subprocess.Popen(command, stdout=subprocess.PIPE) as process:
-        for line in process.stdout:
-            if line.startswith(b"diff --git "):
-                if pair and not removed.isdisjoint(added):
-                    stream.writelines(_hints(pair, flags))
-                pair = None
-                removed.clear()
-                added.clear()
-            elif match := _INDEX.match(line):
-                pair = match.groups()
-                if any(not oid.strip(b"0") for oid in pair):
+    with tempfile.TemporaryDirectory() as tmp:
+        env = os.environ.copy()
+        directory = tmp if notebooks else None
+        if directory:
+            env["MMADIFF_REVIEW_DIR"] = directory
+        with subprocess.Popen(command, stdout=subprocess.PIPE, env=env) as process:
+            pair = None
+            for line in process.stdout:
+                wrote = True
+                if match := _INDEX.match(line):
+                    # Keep long object IDs out of the human-readable review.
+                    a, b = match.groups()
+                    stream.write(b"index " + a[:12] + b".." + b[:12] + line[match.end(2) :])
+                    pair = (a, b)
+                    continue
+                if line.startswith(b"diff --git "):
                     pair = None
-            elif pair and line[:1] in (b"+", b"-"):
-                content = line[1:].strip()
-                if content and not content.startswith(b"["):
-                    (added if line.startswith(b"+") else removed).add(hash(content))
-            stream.write(line)
-            wrote = True
-        if process.wait():
-            raise subprocess.CalledProcessError(process.returncode, command)
-    if pair and not removed.isdisjoint(added):
-        stream.writelines(_hints(pair, flags))
+                # Git can emit the index header before textconv has completed.
+                if pair and line.startswith(b"@@ "):
+                    try:
+                        old, new = (_view(oid, directory) for oid in pair)
+                    except (ValueError, OSError, subprocess.CalledProcessError):
+                        pass
+                    else:
+                        stream.writelines(hint.encode() for hint in _summary(old, new))
+                    pair = None
+                stream.write(line)
+            if process.wait():
+                raise subprocess.CalledProcessError(process.returncode, command)
     return wrote

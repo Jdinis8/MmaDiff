@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from mmadiff.changes import moved_cells
+from mmadiff.changes import _cells, _summary, moved_cells
 from mmadiff.notebook import Cell
 from mmadiff.render import to_diff
 
@@ -37,3 +37,15 @@ class ChangeTests(unittest.TestCase):
             (old, new.replace("x", "z")),
         ]:
             self.assertFalse(list(moved_cells(before, after)))
+
+    def test_counts_include_duplicates(self):
+        before = ["[Input]\nx", "[Input]\nx", "[Text]\nold", "[Code]\na"]
+        after = ["[Input]\nx", "[Text]\nnew", "[Section] A", "[Section] B"]
+        self.assertEqual(list(_summary(before, after)), ["Cells: 2 added, 2 removed, 1 modified\n"])
+        self.assertEqual(list(_summary(before, before)), [])
+        self.assertEqual(_cells(""), [])
+
+    def test_focus_is_bounded(self):
+        formula = "[Code]\n" + "x" * 70 + " + α * r"
+        self.assertIn('Cell 1: "α" → "β"\n', list(_summary([formula], [formula.replace("α", "β")])))
+        self.assertEqual(len(list(_summary([formula], [formula + "\nmore"]))), 1)
