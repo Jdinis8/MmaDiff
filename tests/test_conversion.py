@@ -144,3 +144,22 @@ class ConversionTests(unittest.TestCase):
     def test_named_math_characters(self):
         self.assertEqual(code(r'RowBox[{"\[Phi]","\[Equal]","\[CurlyPhi]"}]'), "ϕ == φ")
         self.assertEqual(code(r'"\[GothicCapitalD]\[LeoSign]\[CurlyTheta]"'), "𝔇♌ϑ")
+
+
+class FormulaTests(unittest.TestCase):
+    def test_nested_fractions(self):
+        self.assertEqual(
+            code('FractionBox[FractionBox["a","b"],FractionBox["c","d"]]'), "(a/b) / (c/d)"
+        )
+        self.assertEqual(code('FractionBox["a",FractionBox["b","c"]]'), "a/(b/c)")
+        self.assertEqual(code('FractionBox[SqrtBox["a"],"b"]'), "Sqrt[a]/b")
+        self.assertEqual(code('SuperscriptBox[FractionBox["a","b"],"3"]'), "(a/b)^3")
+
+    def test_grids(self):
+        self.assertEqual(code('GridBox[{{"1"},{"2"},{"3"}}]'), "{\n  {1},\n  {2},\n  {3}\n}")
+        cases = r'RowBox[{"\[Piecewise]",GridBox[{{"x","x > 0"},{"0","True"}}]}]'
+        self.assertEqual(code(cases), "Piecewise[\n  x if x > 0,\n  0 if True\n]")
+
+    def test_higher_derivatives(self):
+        self.assertEqual(code('SuperscriptBox["f","′′′′"]'), "f⁽⁴⁾")
+        self.assertEqual(code(r'SubscriptBox["\[PartialD]",RowBox[{"x",",","y"}]]'), "∂_{x, y}")

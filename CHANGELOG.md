@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0
+
+- Show up to three localized changes per formula, including edits on different lines.
+- Put large matrices and piecewise cases on separate lines. Keep compact fractions, roots and higher derivatives readable.
+
 ## 0.5.0
 
 - Summarize added, removed, edited and possibly moved cells in commit and Actions reviews.

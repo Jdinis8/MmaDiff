@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 from bisect import bisect_left
 from collections import Counter, defaultdict, deque
+from difflib import SequenceMatcher
 from pathlib import Path
 
 from .render import HEADINGS
@@ -85,7 +86,7 @@ _TOKEN = re.compile(r"(?:\d+\.\d*|\.\d+|\d+)(?:\*\^[+-]?\d+)?|\w+|\s+|[^\w\s]")
 
 
 def _focus(before, after):
-    """Trim common tokens on both sides of one long changed line."""
+    """Show a bounded set of token edits in a long formula."""
     prefix, _, a = before.partition("\n")
     _, _, b = after.partition("\n")
     if prefix not in ("[Input]", "[Code]") or max(len(a), len(b)) > 32768:
@@ -94,22 +95,30 @@ def _focus(before, after):
     if len(old) != len(new):
         return None
     changed = [(x, y) for x, y in zip(old, new, strict=True) if x != y]
-    if len(changed) != 1:
+    if not 1 <= len(changed) <= 3 or max(len(a), len(b)) < 48:
         return None
-    x, y = changed[0]
-    if max(len(x), len(y)) < 48:
-        return None
-    left, right = _TOKEN.findall(x), _TOKEN.findall(y)
-    start = 0
-    while start < min(len(left), len(right)) and left[start] == right[start]:
-        start += 1
-    while min(len(left), len(right)) > start and left[-1] == right[-1]:
-        left.pop()
-        right.pop()
-    parts = ["".join(tokens[start:]) for tokens in (left, right)]
-    if max(map(len, parts)) > 60:
-        return None
-    return " → ".join(json.dumps(value, ensure_ascii=False) for value in parts)
+    differences = []
+    for x, y in changed:
+        left, right = _TOKEN.findall(x), _TOKEN.findall(y)
+        # Bound the quadratic matcher on repetitive or generated expressions.
+        if max(len(left), len(right)) > 256:
+            start = 0
+            while start < min(len(left), len(right)) and left[start] == right[start]:
+                start += 1
+            while min(len(left), len(right)) > start and left[-1] == right[-1]:
+                left.pop()
+                right.pop()
+            spans = [("replace", start, len(left), start, len(right))]
+        else:
+            spans = SequenceMatcher(None, left, right, autojunk=False).get_opcodes()
+        for kind, i, j, k, l in spans:
+            if kind == "equal":
+                continue
+            parts = ["".join(left[i:j]), "".join(right[k:l])]
+            if len(differences) == 3 or max(map(len, parts)) > 60:
+                return None
+            differences.append(" → ".join(json.dumps(v, ensure_ascii=False) for v in parts))
+    return ", ".join(differences)
 
 
 def _summary(old, new):
