@@ -31,6 +31,7 @@ _LEVEL = {
     "⊕": _SUM,
     "∝": 20,
     "≃": 20,
+    "≡": 20,
 }
 
 
@@ -73,10 +74,12 @@ def subscript(base, index):
     return f"Subscript[{base}, {index}]"
 
 
+_ACCENTS = {".": "\u0307", "˙": "\u0307", "¨": "\u0308", "..": "\u0308", "^": "\u0302"}
+
+
 def overscript(base, mark):
-    if len(base) == 1 and base.isalpha() and mark in (".", "˙", "¨", ".."):
-        accent = "\u0307" if mark in (".", "˙") else "\u0308"
-        return _Expression(unicodedata.normalize("NFC", base + accent), _ATOM)
+    if len(base) == 1 and base.isalpha() and mark in _ACCENTS:
+        return _Expression(unicodedata.normalize("NFC", base + _ACCENTS[mark]), _ATOM)
     return f"Overscript[{base}, {mark}]"
 
 

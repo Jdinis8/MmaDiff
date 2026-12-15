@@ -65,6 +65,7 @@ _CHARACTERS = {
     "CirclePlus": "⊕",
     "Proportional": "∝",
     "TildeEqual": "≃",
+    "Congruent": "≡",
     "Prime": "′",
     "DoublePrime": "″",
     "DoubleDot": "¨",

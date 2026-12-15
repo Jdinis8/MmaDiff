@@ -181,8 +181,8 @@ terms are easier to find in Git.
 ### Read mathematical notation
 
 Text exports and Git reviews use Unicode for script and double-struck
-letters (`ℒ`, `ℝ`), primes (`f′`, `f″`) and dotted variables (`ẋ`). Simple
-subscripts appear as `x₁`, `S_eff` or `∂_μ`. Compound indices stay explicit,
+letters (`ℒ`, `ℝ`), primes (`f′`, `f″`) and accents (`ẋ`, `n̂`).
+For example, `n̂ ≡ v` uses a hat and the congruence symbol. Simple subscripts appear as `x₁`, `S_eff` or `∂_μ`. Compound indices stay explicit,
 as in `Subscript[x, i + 1]`. Powers use `^` and preserve grouping.
 
 In formula rows, `×` denotes a cross product and `*` denotes explicit

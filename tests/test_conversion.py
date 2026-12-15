@@ -37,6 +37,7 @@ class ConversionTests(unittest.TestCase):
             "CirclePlus": "⊕",
             "Proportional": "∝",
             "TildeEqual": "≃",
+            "Congruent": "≡",
             "Rule": "->",
             "RuleDelayed": ":>",
         }.items():
@@ -54,6 +55,9 @@ class ConversionTests(unittest.TestCase):
             ('SubscriptBox["S","eff"]', "S_eff"),
             (r'SubscriptBox["\[PartialD]","\[Mu]"]', "∂_μ"),
             ('SuperscriptBox[SubscriptBox["x","1"],"2"]', "x₁^2"),
+            ('OverscriptBox["n","^"]', "n̂"),
+            ('OverscriptBox["xy","^"]', "Overscript[xy, ^]"),
+            (r'RowBox[{OverscriptBox["n","^"],"\[Congruent]","v"}]', "n̂ ≡ v"),
             ('OverscriptBox["x","."]', "ẋ"),
             (r'OverscriptBox["x","\[DoubleDot]"]', "ẍ"),
             (r'SuperscriptBox["f","\[DoublePrime]"]', "f″"),
