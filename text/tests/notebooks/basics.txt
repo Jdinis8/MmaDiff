@@ -1,5 +1,4 @@
-[Title]
-A first calculation
+[Title] A first calculation
 
 [Text]
 Try changing 2 to 3 and compare the saved result.

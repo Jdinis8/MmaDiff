@@ -1,8 +1,6 @@
-[Title]
-Keplerian orbits
+[Title] Keplerian orbits
 
-[Section]
-Radial motion
+[Section] Radial motion
 
 [Text]
 The eccentric anomaly is u.
@@ -10,8 +8,7 @@ The eccentric anomaly is u.
 [Input]
 r = a (1 - e Cos[u])
 
-[Section]
-Mean motion
+[Section] Mean motion
 
 [Input]
 n = Sqrt[(G M)/a^3]

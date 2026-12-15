@@ -1,5 +1,4 @@
-[Title]
-A saved graphic
+[Title] A saved graphic
 
 [Text]
 The word "Cell[ ]" here is just text.
