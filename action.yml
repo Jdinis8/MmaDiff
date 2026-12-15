@@ -1,32 +1,42 @@
-name: MmaDiff notebook review
-description: Show Mathematica notebook changes in a pull request workflow summary.
+name: MmaDiff for Mathematica notebooks
+description: Review Mathematica notebook changes in pull requests or sync plain-text snapshots to a dedicated Git branch.
+branding:
+  icon: git-branch
+  color: purple
 inputs:
+  mode:
+    description: "review for pull requests, sync for branch pushes or manual runs."
+    default: review
   include-outputs:
-    description: Include saved outputs, print cells and messages.
-    default: "true"
+    description: Include saved results. Defaults to on for review and off for sync, subject to notebook preferences.
+    default: ""
   fingerprints:
-    description: Use compact fingerprints for large graphics.
-    default: "true"
+    description: Use compact fingerprints for large graphics. Leave empty to honor repository preferences.
+    default: ""
   exclude:
     description: Notebook paths or globs to omit, one per line.
     default: ""
+  output-dir:
+    description: Directory on the generated branch in sync mode.
+    default: text
 runs:
   using: composite
   steps:
-    - name: Generate notebook diff
+    - name: Review or sync Mathematica notebooks
       shell: bash
       env:
+        MODE: ${{ inputs.mode }}
         BASE_SHA: ${{ github.event.pull_request.base.sha }}
         HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        FINGERPRINTS: ${{ inputs.fingerprints }}
-        EXCLUDE: ${{ inputs.exclude }}
-        INCLUDE_OUTPUTS: ${{ inputs.include-outputs }}
-      run: |
-        python -m venv "$RUNNER_TEMP/mmadiff-env"
-        source "$RUNNER_TEMP/mmadiff-env/bin/activate"
-        python -m pip install --no-deps "$GITHUB_ACTION_PATH"
-        python -I "$GITHUB_ACTION_PATH/scripts/review.py"
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        DELETED: ${{ github.event.deleted }}
+        MMADIFF_OUTPUT_DIR: ${{ inputs.output-dir }}
+        MMADIFF_EXCLUDE: ${{ inputs.exclude }}
+        MMADIFF_OUTPUTS: ${{ inputs.include-outputs }}
+        MMADIFF_FINGERPRINTS: ${{ inputs.fingerprints }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/action.sh"
     - name: Save full notebook diff
+      if: inputs.mode == 'review'
       uses: actions/upload-artifact@v7
       with:
         name: notebook-review

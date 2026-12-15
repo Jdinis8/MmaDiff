@@ -8,6 +8,9 @@ on:
       - ".mmadiff.toml"
       - ".github/workflows/mmadiff.yml"
       - "src/mmadiff/**"
+      - "action.yml"
+      - "scripts/action.sh"
+      - "scripts/sync.sh"
   workflow_dispatch:
 
 permissions:
@@ -32,16 +35,22 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - name: Install MmaDiff
+      - uses: ./
+        if: github.repository == 'Jdinis8/MmaDiff'
+        with:
+          mode: sync
+          output-dir: ${{ vars.MMADIFF_OUTPUT_DIR }}
+          exclude: ${{ vars.MMADIFF_EXCLUDE }}
+          include-outputs: ${{ vars.MMADIFF_OUTPUTS }}
+          fingerprints: ${{ vars.MMADIFF_FINGERPRINTS }}
+      # Standalone copies also support pins to releases predating sync mode.
+      - name: Install pinned converter
+        if: github.repository != 'Jdinis8/MmaDiff'
         env:
           MMADIFF_REF: ${{ vars.MMADIFF_REF || 'main' }}
-        run: |
-          if [[ "${GITHUB_REPOSITORY,,}" == "jdinis8/mmadiff" ]]; then
-            python -m pip install .
-          else
-            python -m pip install "git+https://github.com/Jdinis8/MmaDiff.git@$MMADIFF_REF"
-          fi
+        run: python -m pip install "git+https://github.com/Jdinis8/MmaDiff.git@$MMADIFF_REF"
       - name: Publish notebook history
+        if: github.repository != 'Jdinis8/MmaDiff'
         shell: bash
         env:
           MMADIFF_OUTPUT_DIR: ${{ vars.MMADIFF_OUTPUT_DIR }}

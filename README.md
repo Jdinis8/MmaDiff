@@ -5,19 +5,32 @@ prose and inputs. No Mathematica installation is required.
 
 ## GitHub setup
 
-Enable GitHub Actions and allow the workflow to write to the **MmaDiff** branch.
-Run once from your repository root on the default branch. No local install required.
+Save this as `.github/workflows/mmadiff.yml` and push it to `main`.
+Enable GitHub Actions and allow writes to the generated `MmaDiff` branch.
+No local installation is required.
 
-```sh
-mkdir -p .github/workflows
-curl -fsSL https://raw.githubusercontent.com/Jdinis8/MmaDiff/main/.github/workflows/mmadiff.yml -o .github/workflows/mmadiff.yml
-git add .github/workflows/mmadiff.yml
-git commit -m "Enable notebook diffs"
-git push
+```yaml
+name: Notebook diffs
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Jdinis8/MmaDiff@main
+        with:
+          mode: sync
 ```
 
-Push `.nb` files as usual. Saved outputs are omitted by default. Open **Actions → Sync notebook diffs** to see changes,
-or browse `text/` on the automatically created **MmaDiff** branch.
+Push `.nb` files as usual. Browse `text/` on the **MmaDiff** branch or open
+the workflow summary to see changes. Saved outputs are omitted by default.
+
+For read-only pull request summaries, use [`mode: review`](https://github.com/Jdinis8/MmaDiff/blob/main/docs/guide.md#review-a-pull-request-on-github).
+Already using the [copyable workflow](https://github.com/Jdinis8/MmaDiff/blob/main/.github/workflows/mmadiff.yml)? Keep it. Only one sync workflow is needed.
 
 ## Local use (optional)
 
