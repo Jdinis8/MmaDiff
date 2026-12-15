@@ -79,6 +79,11 @@ def power(a, b):
 _SUBSCRIPT_DIGITS = str.maketrans("0123456789", "₀₁₂₃₄₅₆₇₈₉")
 
 
+def scripts(base, lower, upper):
+    """Keep both script positions explicit without inferring tensor semantics."""
+    return _Expression(f"{base}_{{{lower}}}^{{{upper}}}", _POWER)
+
+
 def subscript(base, index):
     # Keep explicit notation for compound or nested indices.
     if (base in ("∂", "∇") or base.isalpha()) and index.isalnum():

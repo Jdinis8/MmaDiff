@@ -148,7 +148,7 @@ def main():
                         "-c",
                         f"diff.mmadifftext.xfuncname={SECTION_PATTERN}",
                         "diff",
-                        "--abbrev=12",
+                        "--full-index",
                         "--diff-algorithm=histogram",
                         "--no-color",
                         "--no-ext-diff",

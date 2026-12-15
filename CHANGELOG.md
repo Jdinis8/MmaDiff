@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0
+
+- Summarize added, removed, edited and possibly moved cells in commit and Actions reviews.
+- Show short token changes in long formulas alongside the complete diff.
+- Compact integral and sum limits and paired indices in text exports.
+- Reuse rendered cells within a review to avoid parsing notebooks twice.
+
 ## 0.4.0
 
 - Show the nearest heading in Git hunk headers. Rerun `mmadiff init` in existing clones.

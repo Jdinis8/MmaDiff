@@ -104,6 +104,17 @@ class ExpressionTests(unittest.TestCase):
         self.assertEqual(render(box.replace('"0",",","2"', '"2",",","0"')), "ψ⁽²,⁰⁾")
         self.assertEqual(render('SuperscriptBox["f","2"]'), "f^2")
 
+    def test_limits_and_scripts(self):
+        box = r'SubsuperscriptBox["T","\[Mu]","\[Nu]"]'
+        self.assertEqual(render(box), "T_{μ}^{ν}")
+        self.assertNotEqual(render(box), render(box.replace("Mu", "Nu")))
+        self.assertIn("Subsuperscript", render(box, raw=True))
+        self.assertEqual(render(r'UnderscriptBox["\[Sum]","i"]'), "∑[i]")
+        self.assertEqual(
+            render(r'UnderoverscriptBox["\[Product]",RowBox[{"i","=","1"}],"n"]'), "∏[i = 1 … n]"
+        )
+        self.assertEqual(render(r'UnderoverscriptBox["x","a","b"]'), "Underoverscript[x, a, b]")
+
     def test_vectors(self):
         self.assertEqual(render(r'OverscriptBox["v","\[RightArrow]"]'), "v⃗")
         self.assertEqual(render('OverscriptBox["α","→"]'), "α⃗")

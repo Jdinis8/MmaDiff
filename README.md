@@ -31,5 +31,16 @@ mmadiff convert notes.nb -o notes.txt
 mmadiff sync                       # Export tracked notebooks to text/
 ```
 
+## Example
+
+A coefficient change in `mmadiff diff` or an Actions review looks like this.
+
+```diff
+Cells: 1 modified
+Cell 1: "2.75" → "2.95"
+-energy = kineticEnergy + 2.75 * potentialEnergy[separation]
++energy = kineticEnergy + 2.95 * potentialEnergy[separation]
+```
+
 [Upgrade from v0.1.0](https://github.com/Jdinis8/MmaDiff/blob/main/CHANGELOG.md) ·
 [Settings and examples](https://github.com/Jdinis8/MmaDiff/blob/main/docs/guide.md)

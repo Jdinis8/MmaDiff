@@ -74,6 +74,22 @@ class ReleaseTests(unittest.TestCase):
         self.commit()
         self.assertIn("No notebook changes", self.call("mmadiff", "diff"))
 
+    def test_review_counts_and_focus(self):
+        for n in ["2.75", "2.95"]:
+            formula = f"energy = kineticEnergy + {n} * potentialEnergy[separation]"
+            self.src.write_text(
+                'Notebook[{Cell[BoxData["' + formula + '"],"Input"]}]', encoding="utf-8"
+            )
+            self.commit()
+        result = self.call("mmadiff", "diff")
+        self.assertIn('Cells: 1 modified\nCell 1: "2.75" → "2.95"', result)
+        self.assertIn("-energy = kineticEnergy + 2.75", result)
+        self.assertIn("+energy = kineticEnergy + 2.95", result)
+        self.assertIn("Cells: 1 added", self.call("mmadiff", "diff", "HEAD~1"))
+        self.src.unlink()
+        self.commit()
+        self.assertIn("Cells: 1 removed", self.call("mmadiff", "diff"))
+
     def test_section_and_move_in_review(self):
         for order in ("abcdefghijk", "abdefghijkc"):
             inputs = ",".join(f'Cell[BoxData["{v}"],"Input"]' for v in order)
@@ -186,9 +202,9 @@ class ReleaseTests(unittest.TestCase):
 class GeneralNotationTests(unittest.TestCase):
     def test_calculus(self):
         source = r'BoxData[SubsuperscriptBox["\[Integral]","0","\[Infinity]"]]'
-        self.assertIn("Subsuperscript[∫, 0, ∞]", to_diff([Cell((1,), "Output", source)]))
+        self.assertIn("∫[0 … ∞]", to_diff([Cell((1,), "Output", source)]))
         source = r'BoxData[UnderoverscriptBox["\[Sum]","i","n"]]'
-        self.assertIn("Underoverscript[∑, i, n]", to_diff([Cell((1,), "Output", source)]))
+        self.assertIn("∑[i … n]", to_diff([Cell((1,), "Output", source)]))
 
     def test_symbolic_edit_is_preserved(self):
         original = Cell((1,), "Input", r'BoxData[RowBox[{"\[Alpha]","+","\[Alpha]"}]]')
