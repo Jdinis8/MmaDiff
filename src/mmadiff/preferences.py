@@ -26,6 +26,8 @@ def preferences():
                 values = tomllib.loads(path.read_text(encoding="utf-8"))
             except ValueError as exc:
                 raise ValueError(f"{path}: {exc}") from exc
+            # v0.1.0 used this setting only for the retired Markdown renderer.
+            values.pop("math_inputs", None)
             for key, value in values.items():
                 if key not in settings:
                     raise ValueError(f"{path}: unknown setting {key!r}")

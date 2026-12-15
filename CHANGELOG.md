@@ -1,0 +1,17 @@
+# Changelog
+
+## 0.2.0
+
+- Notebook exports now produce only `.txt` files. They omit saved outputs, print logs and messages by default. Local Git diffs still show saved results.
+- Mathematical notation now uses Unicode letters, hats, dots, primes and compact subscripts.
+- Markdown and SVG export, `--markdown`, `--math-inputs`, `--graphics` and the Python `to_markdown` function have been removed.
+
+### Upgrade from 0.1.0
+
+- **GitHub** — If you installed MmaDiff as `.github/workflows/markdown.yml`, save any custom settings and run `git rm .github/workflows/markdown.yml` before the [setup commands](README.md#github-setup). Commit both changes together. The next sync replaces the generated snapshot and preserves earlier commits on `MmaDiff`.
+- **Local** — Run `pipx upgrade mmadiff` if installed with pipx. Replace `-o notes.md` with `-o notes.txt`. Existing local files are untouched.
+- **Settings** — The old `math_inputs` setting is ignored. Remove `include_outputs = true` to use the new export default.
+
+## 0.1.0
+
+Initial release with local Git integration and automatic notebook exports.

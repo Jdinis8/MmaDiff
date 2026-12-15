@@ -14,6 +14,7 @@ from pathlib import Path
 
 from mmadiff.notebook import Cell, parse_notebook
 from mmadiff.render import to_diff
+from mmadiff.sync import render_file
 
 # Match constructors, not package functions like FlattenRowBox or BlockGridBox.
 BOXES = re.compile(r"\b(?:RowBox|GridBox)\s*\[")
@@ -46,7 +47,7 @@ def check_insertion(cells, render, original):
     """Simulate a new first cell including the resulting change to all group paths."""
     note = Cell((1,), "Text", '"Review marker"')
     shifted = [replace(c, path=(c.path[0] + 1, *c.path[1:])) for c in cells]
-    prefix = render([note]).rstrip("\n") + "\n\n"
+    prefix = render([note]) + ("\n" if original else "")
     edited = render([note, *shifted])
     verify(edited == prefix + original, f"{render.__name__}: unrelated changes after insertion")
 
@@ -91,7 +92,11 @@ def check(path, *, edits=False):
         if edits:
             verify(not row["diff_boxes"], "raw box in review")
         filtered = {}
-        to_diff(cells, include_outputs=False, report=filtered)
+        text = render_file(cells, report=filtered)
+        row["text"] = hashlib.sha256(text.encode()).hexdigest()
+        if edits:
+            check_insertion(cells, render_file, text)
+            verify(not BOXES.search(text), "raw box in text export")
         omitted = sum(s in ("Output", "Print", "Message") for s in styles)
         verify(filtered["omitted"] == omitted, "output filter mismatch")
         verify(row["outline"] is not False, "saved outline disagrees with cell order or styles")

@@ -135,6 +135,20 @@ class ReleaseTests(unittest.TestCase):
         self.config.write_text("include_outputs = true")
         self.assertIn("[Output]", self.call("mmadiff", "convert", self.src))
 
+    def test_legacy_math_inputs_is_ignored(self):
+        self.save("2", "1")
+        self.commit()
+        expected = self.call("mmadiff", "convert", self.src)
+        for value in ("true", "false"):
+            with self.subTest(value=value):
+                self.config.write_text(f"math_inputs = {value}\n", encoding="utf-8")
+                self.assertEqual(self.call("mmadiff", "convert", self.src), expected)
+                self.assertIn("x^2", self.call("mmadiff", "diff"))
+        self.config.write_text("math_inputs = false\ninclude_outputs = true\n", encoding="utf-8")
+        self.call("mmadiff", "sync")
+        text = (self.root / "text/equations/a file.txt").read_text(encoding="utf-8")
+        self.assertIn("[Output]", text)
+
     def test_shared_preferences(self):
         self.save("2", "1")
         self.config.write_text(
