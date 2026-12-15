@@ -8,6 +8,29 @@ from mmadiff.render import to_diff
 
 
 class ReadabilityTests(unittest.TestCase):
+    def test_named_punctuation_and_accents(self):
+        source = (
+            r'Notebook[{Cell[TextData[{"\[OpenCurlyDoubleQuote]Jo\[ATilde]o\[CloseCurlyQuote]s ",'
+            r'"\[OpenCurlyQuote]a\[CCedilla]\[ATilde]o\[CloseCurlyQuote]\[CloseCurlyDoubleQuote]",'
+            r'" \[LongDash] \[CapitalAAcute]lvares 1\[Dash]2\[Ellipsis]"}],"Text"]}]'
+        )
+        cells = parse_notebook(source)
+        self.assertEqual(to_diff(cells), "[Text]\n“João’s ‘ação’” — Álvares 1–2…\n")
+        self.assertIn(r"\[CloseCurlyQuote]", to_diff(cells, raw=True))
+
+    def test_styled_alphabets_and_raw_view(self):
+        source = (
+            r'"\[ScriptCapitalH] \[ScriptCapitalL] \[DoubleStruckCapitalR] '
+            r'\[DoubleStruckCapitalC] \[ScriptA] \[DoubleStruckZ] \[UnknownSymbol]"'
+        )
+        cells = [Cell((1,), "Text", source)]
+        self.assertEqual(to_diff(cells), "[Text]\nℋ ℒ ℝ ℂ 𝒶 𝕫 \\[UnknownSymbol]\n")
+        self.assertEqual(to_diff(cells, raw=True), f"[Text]\n{source[1:-1]}\n")
+        box = r'BoxData[RowBox[{SubscriptBox["x","2"],"\[Rule]","\[Alpha]"}]]'
+        cells = [Cell((1,), "Input", box)]
+        self.assertIn("x₂ -> α", to_diff(cells))
+        self.assertIn(r"Subscript[x, 2]\[Rule]\[Alpha]", to_diff(cells, raw=True))
+
     def test_insert_before_unsupported_cells(self):
         group = 'Cell[CellGroupData[{Cell[BoxData[Opaque["a"]],"Output"],Cell["end"]},Open]]'
         src = "Notebook[{" + group + "}]"

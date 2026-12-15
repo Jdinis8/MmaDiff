@@ -3,6 +3,7 @@
 import hashlib
 import re
 from collections.abc import Iterable
+from string import ascii_uppercase
 
 from . import code
 from .notebook import Cell, NotebookError, _Cursor, _tokens
@@ -34,6 +35,13 @@ _GREEK = [
     "omega",
 ]
 _CHARACTERS = {
+    "OpenCurlyQuote": "‘",
+    "CloseCurlyQuote": "’",
+    "OpenCurlyDoubleQuote": "“",
+    "CloseCurlyDoubleQuote": "”",
+    "Dash": "–",
+    "LongDash": "—",
+    "Ellipsis": "…",
     "Infinity": "∞",
     "Integral": "∫",
     "Sum": "∑",
@@ -51,16 +59,65 @@ _CHARACTERS = {
     "Element": "∈",
     "PlusMinus": "±",
     "Times": "×",
+    "Cross": "×",
+    "CenterDot": "·",
+    "CircleTimes": "⊗",
+    "CirclePlus": "⊕",
+    "Proportional": "∝",
+    "TildeEqual": "≃",
+    "Prime": "′",
+    "DoublePrime": "″",
+    "DoubleDot": "¨",
+    "Sqrt": "√",
+    "Rule": "->",
+    "RuleDelayed": ":>",
+    "InvisibleTimes": " ",
+    "InvisibleSpace": " ",
+    "VeryThinSpace": " ",
 }
+for _name, _letter in {
+    "AAcute": "á",
+    "AGrave": "à",
+    "AHat": "â",
+    "ATilde": "ã",
+    "CCedilla": "ç",
+    "EAcute": "é",
+    "EHat": "ê",
+    "IAcute": "í",
+    "NTilde": "ñ",
+    "OAcute": "ó",
+    "OHat": "ô",
+    "OTilde": "õ",
+    "UAcute": "ú",
+}.items():
+    _CHARACTERS[_name] = _letter
+    _CHARACTERS["Capital" + _name] = _letter.upper()
 for _name, _letter in zip(_GREEK, "αβγδεζηθικλμνξπρστυφχψω", strict=True):
     _CHARACTERS[_name.title()] = _letter
     _CHARACTERS["Capital" + _name.title()] = _letter.upper()
+
+# Some mathematical alphabets use older Unicode symbols (e.g. ℒ and ℝ).
+for _style, _alphabet in {
+    "ScriptCapital": "𝒜ℬ𝒞𝒟ℰℱ𝒢ℋℐ𝒥𝒦ℒℳ𝒩𝒪𝒫𝒬ℛ𝒮𝒯𝒰𝒱𝒲𝒳𝒴𝒵",
+    "Script": "𝒶𝒷𝒸𝒹ℯ𝒻ℊ𝒽𝒾𝒿𝓀𝓁𝓂𝓃ℴ𝓅𝓆𝓇𝓈𝓉𝓊𝓋𝓌𝓍𝓎𝓏",
+    "DoubleStruckCapital": "𝔸𝔹ℂ𝔻𝔼𝔽𝔾ℍ𝕀𝕁𝕂𝕃𝕄ℕ𝕆ℙℚℝ𝕊𝕋𝕌𝕍𝕎𝕏𝕐ℤ",
+    "DoubleStruck": "𝕒𝕓𝕔𝕕𝕖𝕗𝕘𝕙𝕚𝕛𝕜𝕝𝕞𝕟𝕠𝕡𝕢𝕣𝕤𝕥𝕦𝕧𝕨𝕩𝕪𝕫",
+}.items():
+    for _name, _letter in zip(ascii_uppercase, _alphabet, strict=True):
+        _CHARACTERS[_style + _name] = _letter
 
 _NAMED = re.compile(r"(?<!\\)\\\[([a-zA-Z]+)\]")
 
 
 def _unicode(value):
     return _NAMED.sub(lambda match: _CHARACTERS.get(match[1], match[0]), value)
+
+
+def _row_token(part):
+    # Distinguish scalar multiplication from a vector cross product in code.
+    if part == r"\[Times]":
+        return "*"
+    return _unicode(part) if part.startswith("\\[") else part
 
 
 def _string(token: str) -> str:
@@ -82,6 +139,10 @@ def _graphic(cell: Cell) -> str | None:
 
 
 class _Boxes(_Cursor):
+    def __init__(self, source, *, raw=False):
+        super().__init__(source)
+        self.raw = raw
+
     def grid(self):
         rows = []
         self.take("{")
@@ -131,7 +192,7 @@ class _Boxes(_Cursor):
             parts.append(prefix)
             if not marker:
                 break
-            boxes = _Boxes(rest)
+            boxes = _Boxes(rest, raw=self.raw)
             parts.append(boxes.render())
             if not rest.startswith(r"\)", boxes.pos):
                 raise NotebookError("unknown message content")
@@ -161,7 +222,12 @@ class _Boxes(_Cursor):
                 if self.token != "}":
                     self.take(",")
             self.take("}")
-            return code.row(parts) if row else "".join(parts)
+            if not row:
+                return "".join(parts)
+            # Resolve named operators before row formatting so grouping is preserved.
+            if not self.raw:
+                parts = [_row_token(part) for part in parts]
+            return code.row(parts)
         self.take("[")
         if head == "GridBox":
             return self.grid()
@@ -214,12 +280,17 @@ class _Boxes(_Cursor):
                     "Rule[MultilineFunction,None]",
                 ):
                     raise NotebookError("unsupported superscript option")
-            if head == "SuperscriptBox" and b == r"\[Prime]":
-                value = a + "'"
-            elif head == "FractionBox":
+            if head == "FractionBox":
                 value = code.fraction(a, b)
             elif head == "SuperscriptBox":
-                value = code.power(a, b)
+                if not self.raw and (mark := _unicode(b)) in ("′", "″"):
+                    value = code.prime(a, mark)
+                else:
+                    value = code.power(a, b)
+            elif head == "SubscriptBox" and not self.raw:
+                value = code.subscript(_unicode(a), _unicode(b))
+            elif head == "OverscriptBox" and not self.raw:
+                value = code.overscript(_unicode(a), _unicode(b))
             else:
                 value = f"{head.removesuffix('Box')}[{a}, {b}]"
         else:
@@ -228,12 +299,12 @@ class _Boxes(_Cursor):
         return value
 
 
-def _content(cell: Cell) -> str:
+def _content(cell: Cell, raw: bool) -> str:
     # Older front ends serialize literal boxes between escaped parentheses.
     legacy = re.fullmatch(r"BoxData\[\s*\\\((.*)\\\)\s*\]", cell.content, re.DOTALL)
     if legacy:
         return legacy[1]
-    boxes = _Boxes(cell.content)
+    boxes = _Boxes(cell.content, raw=raw)
     value = boxes.render()
     if boxes.token:
         raise NotebookError("trailing box content")
@@ -286,7 +357,7 @@ def _embedded_source(value):
 
 
 def _review(cell, raw):
-    value = _content(cell)
+    value = _content(cell, raw)
     if raw:
         return value
     if r"\!\(\*" in value:

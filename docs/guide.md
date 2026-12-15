@@ -178,6 +178,18 @@ uses the stored expression, so changes to indices remain visible.
 Long rows break at operators or argument boundaries so edits to individual
 terms are easier to find in Git.
 
+### Read mathematical notation
+
+Text exports and Git reviews use Unicode for script and double-struck
+letters (`ℒ`, `ℝ`), primes (`f′`, `f″`) and dotted variables (`ẋ`). Simple
+subscripts appear as `x₁`, `S_eff` or `∂_μ`. Compound indices stay explicit,
+as in `Subscript[x, i + 1]`. Powers use `^` and preserve grouping.
+
+In formula rows, `×` denotes a cross product and `*` denotes explicit
+multiplication. Rules appear as `->` and `:>`. Invisible multiplication
+and spacing characters become ordinary spaces. Use `--raw` to inspect
+the original named characters when two expressions look alike.
+
 ### Review unsupported expressions
 
 By default the generated branch and local commands summarize unsupported cells

@@ -28,6 +28,43 @@ class ConversionTests(unittest.TestCase):
             with self.subTest(source=source):
                 self.assertEqual(code(source), expected)
 
+    def test_named_operators(self):
+        for name, symbol in {
+            "CenterDot": "·",
+            "Cross": "×",
+            "Times": "*",
+            "CircleTimes": "⊗",
+            "CirclePlus": "⊕",
+            "Proportional": "∝",
+            "TildeEqual": "≃",
+            "Rule": "->",
+            "RuleDelayed": ":>",
+        }.items():
+            with self.subTest(name=name):
+                row = r'RowBox[{"a","\[' + name + ']","b"}]'
+                self.assertEqual(code(row), f"a {symbol} b")
+        for name in ("InvisibleTimes", "InvisibleSpace", "VeryThinSpace"):
+            row = r'RowBox[{"a","\[' + name + ']","b"}]'
+            self.assertEqual(code(row), "a b")
+            self.assertEqual(code(f'FractionBox["x",{row}]'), "x / (a b)")
+
+    def test_simple_scripts_and_grouping(self):
+        for source, expected in [
+            ('SubscriptBox["x","12"]', "x₁₂"),
+            ('SubscriptBox["S","eff"]', "S_eff"),
+            (r'SubscriptBox["\[PartialD]","\[Mu]"]', "∂_μ"),
+            ('SuperscriptBox[SubscriptBox["x","1"],"2"]', "x₁^2"),
+            ('OverscriptBox["x","."]', "ẋ"),
+            (r'OverscriptBox["x","\[DoubleDot]"]', "ẍ"),
+            (r'SuperscriptBox["f","\[DoublePrime]"]', "f″"),
+            (r'SuperscriptBox[RowBox[{"a","+","b"}],"\[Prime]"]', "(a + b)′"),
+            ('SubscriptBox["x",RowBox[{"i","+","1"}]]', "Subscript[x, i + 1]"),
+            ('OverscriptBox["xy","."]', "Overscript[xy, .]"),
+            ('SubscriptBox[SubscriptBox["x","1"],"2"]', "Subscript[x₁, 2]"),
+        ]:
+            with self.subTest(source=source):
+                self.assertEqual(code(source), expected)
+
     def test_multiline(self):
         source = r'RowBox[{"f","[","\[IndentingNewLine]","a",",","b","]"}]'
         self.assertEqual(code(source), "f[\n  a, b]")

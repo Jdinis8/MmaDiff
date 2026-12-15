@@ -33,7 +33,7 @@ class RenderTests(unittest.TestCase):
 
     def test_greek_and_subscript(self):
         cell = Cell((1,), "Output", r'BoxData[SubscriptBox["\[CapitalDelta]","\[Mu]"]]')
-        self.assertIn("Subscript[Δ, μ]", to_diff([cell]))
+        self.assertIn("Δ_μ", to_diff([cell]))
 
     def test_preserves_unknown_nested_boxes(self):
         raw = 'BoxData[RowBox[{"x", "+", InterpretationBox["a", hidden]}]]'
@@ -120,7 +120,7 @@ class RenderTests(unittest.TestCase):
         raw = r"""BoxData[RowBox[{"\[Sqrt]",
           SuperscriptBox["\[ScriptCapitalL]","\[Prime]",MultilineFunction->None]}]]"""
         cell = Cell((1,), "Output", raw)
-        self.assertIn(r"\[ScriptCapitalL]'", to_diff([cell]))
+        self.assertIn("√ℒ′", to_diff([cell]))
 
     def test_tensor_inside_derivative(self):
         raw = r"""BoxData[InterpretationBox[StyleBox[RowBox[{

@@ -1,6 +1,7 @@
 """Format Wolfram boxes using their grouping, without evaluating the input."""
 
 import re
+import unicodedata
 
 # Only remove parentheses when the surrounding operators are understood.
 _SUM, _PRODUCT, _POWER, _ATOM = 30, 40, 50, 60
@@ -24,6 +25,12 @@ _LEVEL = {
     "/": _PRODUCT,
     " ": _PRODUCT,
     "^": _POWER,
+    "×": _PRODUCT,
+    "·": _PRODUCT,
+    "⊗": _PRODUCT,
+    "⊕": _SUM,
+    "∝": 20,
+    "≃": 20,
 }
 
 
@@ -52,6 +59,29 @@ def fraction(a, b):
 
 def power(a, b):
     return _Expression(f"{_operand(a, _ATOM)}^{_operand(b, _POWER)}", _POWER)
+
+
+_SUBSCRIPT_DIGITS = str.maketrans("0123456789", "₀₁₂₃₄₅₆₇₈₉")
+
+
+def subscript(base, index):
+    # Keep explicit notation for compound or nested indices.
+    if (base in ("∂", "∇") or base.isalpha()) and index.isalnum():
+        if index.isascii() and index.isdigit():
+            return _Expression(base + index.translate(_SUBSCRIPT_DIGITS), _ATOM)
+        return _Expression(f"{base}_{index}", _ATOM)
+    return f"Subscript[{base}, {index}]"
+
+
+def overscript(base, mark):
+    if len(base) == 1 and base.isalpha() and mark in (".", "˙", "¨", ".."):
+        accent = "\u0307" if mark in (".", "˙") else "\u0308"
+        return _Expression(unicodedata.normalize("NFC", base + accent), _ATOM)
+    return f"Overscript[{base}, {mark}]"
+
+
+def prime(base, mark):
+    return _Expression(_operand(base, _ATOM) + mark, _ATOM)
 
 
 def row(parts):
