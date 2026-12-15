@@ -14,4 +14,4 @@ r = a (1 - e Cos[u])
 Mean motion
 
 [Input]
-n = Sqrt[G M / a^3]
+n = Sqrt[(G M)/a^3]
