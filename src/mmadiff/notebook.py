@@ -26,8 +26,7 @@ _COMMENT = re.compile(r"\(\*|\*\)")
 _PAIRS = {"[": "]", "{": "}", "(": ")", "<|": "|>"}
 
 
-def _tokens(source: str) -> Iterator[tuple[str, int]]:
-    start = 0
+def _tokens(source: str, start: int = 0) -> Iterator[tuple[str, int]]:
     while True:
         for match in _TOKEN.finditer(source, start):
             token = match[0]

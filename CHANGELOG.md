@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Preserve surrounding code when an unsupported nested expression needs a fingerprint.
+- Read legacy multiline inputs, fixed display labels, derivative tags and quoted box fragments.
+- Show derivatives as `f″[x]` or `ψ⁽⁰,²⁾[θ, φ]` and vector arrows as `v⃗`.
+
 ## 0.2.0
 
 - Notebook exports now produce only `.txt` files. They omit saved outputs, print logs and messages by default. Local Git diffs still show saved results.

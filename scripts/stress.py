@@ -82,6 +82,13 @@ def check(path, *, edits=False):
         row["input_fallbacks"] = sum(
             item["style"] in ("Input", "Code") for item in report["fallbacks"]
         )
+        row["partials"] = len(report["partials"])
+        row["input_partials"] = sum(
+            item["style"] in ("Input", "Code") for item in report["partials"]
+        )
+        for item in report["partials"]:
+            for box in item["boxes"]:
+                verify(box["digest"] in diff, "missing partial fingerprint at " + item["path"])
         row["reasons"] = dict(reasons)
         row["graphics"] = report["graphics"]
         row["diff"] = hashlib.sha256(diff.encode()).hexdigest()

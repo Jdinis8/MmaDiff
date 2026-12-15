@@ -1,5 +1,17 @@
 # Notebook stress tests
 
+## Unreleased · xAct
+
+All 546 notebooks passed on Linux with Python 3.10. Of 30,389 input and
+code cells, 3 required a whole-cell fingerprint (0.010%), down from 58.
+All three were graphics. None of the input or code cells required a partial
+box fallback. Across all styles, 576 cells needed a whole-cell fallback
+and 1,855 contained unsupported nested boxes.
+
+The text changed in 188 of the 546 exports compared with v0.2.0. Inserting
+one new text cell preserved all subsequent content in both views. These
+checks measure rendering coverage and diff stability, not mathematical accuracy.
+
 ## v0.2.0 · xAct
 
 All 546 distinct xAct notebooks passed on Linux with Python 3.10. They

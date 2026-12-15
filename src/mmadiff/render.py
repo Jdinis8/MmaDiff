@@ -69,6 +69,9 @@ _CHARACTERS = {
     "Prime": "′",
     "DoublePrime": "″",
     "DoubleDot": "¨",
+    "TriplePrime": "‴",
+    "Wedge": "∧",
+    "EmptyDownTriangle": "▽",
     "Sqrt": "√",
     "Rule": "->",
     "RuleDelayed": ":>",
@@ -133,16 +136,24 @@ def _graphic(cell: Cell) -> str | None:
         return None
     previous = ""
     for token, _ in _tokens(cell.content):
+        if token in ("RowBox", "GridBox", "FractionBox"):
+            # A graphic is only part of this expression. Keep its siblings.
+            return None
         if token == "[" and previous in ("GraphicsBox", "Graphics3DBox"):
             return f"{previous} · SHA-256 {_digest(cell.content)}"
         previous = token
     return None
 
 
+class _DerivativeOrder(str):
+    """A derivative tag in a superscript distinguishes orders from powers."""
+
+
 class _Boxes(_Cursor):
     def __init__(self, source, *, raw=False):
         super().__init__(source)
         self.raw = raw
+        self.partials = []
 
     def grid(self):
         rows = []
@@ -194,7 +205,8 @@ class _Boxes(_Cursor):
             if not marker:
                 break
             boxes = _Boxes(rest, raw=self.raw)
-            parts.append(boxes.render())
+            parts.append(boxes.render(partial=False))
+            self.partials.extend(boxes.partials)
             if not rest.startswith(r"\)", boxes.pos):
                 raise NotebookError("unknown message content")
             body = rest[boxes.pos + 2 :]
@@ -204,18 +216,58 @@ class _Boxes(_Cursor):
         display = self.argument()
         self.take(",")
         meaning = self.argument()
-        self.finish()
+        fixed = False
+        while self.token == ",":
+            self.take(",")
+            if re.sub(r"\s+", "", self.argument()) == "Editable->False":
+                fixed = True
+        self.take("]")
+        if display == r'"\[Infinity]"' and meaning == "DirectedInfinity[1]":
+            return meaning if self.raw else "∞"
+        if (
+            fixed
+            and display.startswith(('"', "RowBox["))
+            and re.fullmatch(r"[\w$`]+(?:\[[^\[\]]*\])?", meaning)
+        ):
+            return meaning
         if meaning.startswith(("SeriesData[", "SequenceForm[")) or display.startswith("StyleBox["):
             return meaning
         raise NotebookError("unsupported interpretation")
 
-    def render(self, *, row=False) -> str:
+    def render(self, *, row=False, partial=True) -> str:
+        start, head = self.pos, self.token
+        count = len(self.partials)
+        try:
+            return self._render(row)
+        except NotebookError as exc:
+            if self.raw or not partial or not head.isidentifier():
+                raise
+            # Re-read only the failed call. Never guess where the next sibling starts.
+            self.tokens = _tokens(self.source, start)
+            self.token, self.pos = next(self.tokens)
+            self.take(head)
+            self.take("[")
+            if self.token != "]":
+                self.argument()
+            end = self.finish()
+            digest = _digest(self.source[start:end])
+            del self.partials[count:]
+            self.partials.append({"reason": str(exc), "digest": digest})
+            return f"⟨{head.removesuffix('Box')} · SHA-256 {digest}⟩"
+
+    def _render(self, row):
         head = self.token
         if not head:
             raise NotebookError("missing box")
         self.take(head)
         if head.startswith('"'):
             return _string(head)
+        if head.startswith(r"\("):
+            # Legacy notebooks also put individually escaped lines in BoxData lists.
+            value = head[2:-2]
+            if not self.raw and value.startswith(r"\(") and next(_tokens(value))[0] == value:
+                value = value[2:-2]
+            return value
         if head == "{":
             parts = []
             while self.token != "}":
@@ -240,7 +292,14 @@ class _Boxes(_Cursor):
             value = self.render()
             self.take(",")
             tag = self.argument()
-            if tag not in ("Short", "DisplayForm") and not re.search(
+            if (
+                not self.raw
+                and tag == "Derivative"
+                and re.fullmatch(r"\([0-9]+(?:, *[0-9]+)*\)", value)
+            ):
+                self.finish()
+                return _DerivativeOrder(value)
+            if tag not in ("Short", "DisplayForm", "FullForm") and not re.search(
                 r"\b(?:MatrixForm|TableForm|Grid)\b", tag
             ):
                 raise NotebookError("unsupported TagBox")
@@ -253,7 +312,7 @@ class _Boxes(_Cursor):
             self.finish()
             return value
         if head in ("BoxData", "TextData", "RowBox"):
-            value = self.render(row=head == "RowBox")
+            value = self.render(row=head == "RowBox", partial=False)
         elif head in ("SubsuperscriptBox", "UnderoverscriptBox"):
             base = self.render()
             self.take(",")
@@ -284,8 +343,10 @@ class _Boxes(_Cursor):
             if head == "FractionBox":
                 value = code.fraction(a, b)
             elif head == "SuperscriptBox":
-                if not self.raw and (mark := _unicode(b)) in ("′", "″"):
-                    value = code.prime(a, mark)
+                if isinstance(b, _DerivativeOrder):
+                    value = code.derivative(a, b[1:-1])
+                elif not self.raw and (mark := _unicode(b)) in ("′", "″", "‴", "′′", "′′′"):
+                    value = code.prime(a, {"′′": "″", "′′′": "‴"}.get(mark, mark))
                 else:
                     value = code.power(a, b)
             elif head == "SubscriptBox" and not self.raw:
@@ -300,13 +361,10 @@ class _Boxes(_Cursor):
         return value
 
 
-def _content(cell: Cell, raw: bool) -> str:
-    # Older front ends serialize literal boxes between escaped parentheses.
-    legacy = re.fullmatch(r"BoxData\[\s*\\\((.*)\\\)\s*\]", cell.content, re.DOTALL)
-    if legacy:
-        return legacy[1]
+def _content(cell: Cell, raw: bool, partials) -> str:
     boxes = _Boxes(cell.content, raw=raw)
-    value = boxes.render()
+    value = boxes.render(partial=False)
+    partials.extend(boxes.partials)
     if boxes.token:
         raise NotebookError("trailing box content")
     return value
@@ -330,19 +388,36 @@ def _inline_boxes(value):
         if overbar:
             parts.append(f"OverBar[{overbar[1]}]")
         else:
-            parts.append(f"⟨inline expression {_digest(box)}⟩")
+            try:
+                # Strip the outer literal delimiters and the box escape.
+                boxes = _Boxes(box[4:-2])
+                rendered = boxes.render(partial=False)
+                if boxes.token or boxes.partials:
+                    raise NotebookError("unsupported inline content")
+            except NotebookError:
+                rendered = f"⟨inline expression {_digest(box)}⟩"
+            parts.append(rendered)
         start = pos + 2 + len(box)
     return "".join([*parts, value[start:]])
 
 
-def _embedded_source(value):
+def _embedded_source(value, *, preserve_strings):
     """Summarize a box constructor inside code without losing the rest of the line."""
     parts = []
     start = 0
-    while match := _BOX_SOURCE.search(value, start):
+    # A quoted fragment may construct a box dynamically by string concatenation.
+    strings = iter(re.finditer(r'"(?:[^"\\]|\\.)*"', value))
+    quoted = next(strings, None) if preserve_strings else None
+    search = 0
+    while match := _BOX_SOURCE.search(value, search):
+        while quoted and quoted.end() <= match.start():
+            quoted = next(strings, None)
+        if quoted and quoted.start() <= match.start():
+            search = quoted.end()
+            continue
         parts.append(value[start : match.start()])
         depth = 1
-        for token, pos in _tokens(value[match.end() :]):
+        for token, pos in _tokens(value, match.end()):
             if token == "[":
                 depth += 1
             elif token == "]":
@@ -351,21 +426,25 @@ def _embedded_source(value):
                     break
         else:
             raise NotebookError("incomplete embedded box")
-        start = match.end() + pos + 1
+        start = search = pos + 1
         digest = _digest(value[match.start() : start])
         parts.append(f"⟨{match[1].removesuffix('Box')} {digest}⟩")
     return "".join([*parts, value[start:]])
 
 
-def _review(cell, raw):
-    value = _content(cell, raw)
+def _review(cell, raw, partials):
+    value = _content(cell, raw, partials)
     if raw:
         return value
     if r"\!\(\*" in value:
         value = _inline_boxes(value)
     if _BOX_SOURCE.search(value):
-        value = _embedded_source(value)
-    return _unicode(value) if "\\[" in value else value
+        value = _embedded_source(value, preserve_strings=cell.style in ("Input", "Code"))
+    if "\\[" in value:
+        value = _unicode(value)
+    if cell.style in ("Input", "Code", "Output"):
+        value = code.derivatives(value)
+    return value
 
 
 def _digest(value):
@@ -402,7 +481,7 @@ def diff_blocks(
     """Keep stable style labels without renumbering cells after an insertion."""
     omitted = _omitted(include_outputs, include_print, include_messages)
     if report is not None:
-        report.update(total=0, omitted=0, graphics=0, fallbacks=[])
+        report.update(total=0, omitted=0, graphics=0, fallbacks=[], partials=[])
     separator = ""
     for cell in cells:
         if report is not None:
@@ -418,7 +497,16 @@ def diff_blocks(
                     report["graphics"] += 1
                 value = graphic if fingerprints and not raw else cell.content
             else:
-                value = _review(cell, raw)
+                partials = []
+                value = _review(cell, raw, partials)
+                if report is not None and partials:
+                    report["partials"].append(
+                        {
+                            "path": ".".join(map(str, cell.path)),
+                            "style": cell.style,
+                            "boxes": partials,
+                        }
+                    )
         except (NotebookError, RecursionError) as exc:
             if report is not None:
                 report["fallbacks"].append(

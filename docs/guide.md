@@ -182,7 +182,12 @@ terms are easier to find in Git.
 
 Text exports and Git reviews use Unicode for script and double-struck
 letters (`ℒ`, `ℝ`), primes (`f′`, `f″`) and accents (`ẋ`, `n̂`).
-For example, `n̂ ≡ v` uses a hat and the congruence symbol. Simple subscripts appear as `x₁`, `S_eff` or `∂_μ`. Compound indices stay explicit,
+Arrows on single letters appear as `v⃗`. Longer bases keep the explicit
+`Overscript[xy, →]` form. A derivative such as `Derivative[2][f][x]` reads
+`f″[x]`. For mixed derivatives, `ψ⁽⁰,²⁾[θ, φ]` means two derivatives with
+respect to the second argument. Ordinary powers still use `^`.
+
+Simple subscripts appear as `x₁`, `S_eff` or `∂_μ`. Compound indices stay explicit,
 as in `Subscript[x, i + 1]`. Powers use `^` and preserve grouping.
 
 In formula rows, `×` denotes a cross product and `*` denotes explicit
@@ -192,8 +197,9 @@ the original named characters when two expressions look alike.
 
 ### Review unsupported expressions
 
-By default the generated branch and local commands summarize unsupported cells
-with a short SHA-256 fingerprint. Use `--raw` to include fallback source
+If one nested expression is unsupported, MmaDiff keeps the surrounding code
+and marks the expression with a short SHA-256 fingerprint. When it cannot
+isolate the expression, the fingerprint covers the cell. Use `--raw` for fallback source
 and the original expressions for visible graphics.
 
 ```sh
@@ -214,7 +220,8 @@ mmadiff convert tests/notebooks/orbit.nb --report -o orbit.txt 2> report.json
 
 The JSON report goes to standard error. It counts all cells, omitted cells,
 graphics and rendered cells (including fingerprints), and lists each cell
-fallback by path, style and reason. Interactive controls are summarized by default.
+fallback by path, style and reason. The `partials` list identifies rendered cells
+with unsupported nested boxes and records each box’s reason and fingerprint.
 The counts measure formatting coverage, not algebraic equivalence.
 
 The formatter handles ordinary arithmetic precedence, explicit line breaks,
