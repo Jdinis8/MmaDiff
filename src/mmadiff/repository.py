@@ -31,12 +31,15 @@ def initialize(github=False):
         target = folder / "mmadiff.yml"
         if any(p.is_symlink() for p in (folder.parent, folder, target)):
             raise ValueError("Refusing to install a workflow through a symbolic link")
-        legacy = folder / "markdown.yml"
-        if legacy.is_file() and not legacy.is_symlink() and b"MMADIFF_SYNC" in legacy.read_bytes():
-            raise ValueError(
-                "Found the old MmaDiff workflow at .github/workflows/markdown.yml. "
-                "Save settings and remove it before installing .github/workflows/mmadiff.yml."
-            )
+        for other in (*folder.glob("*.yml"), *folder.glob("*.yaml")):
+            if other == target or other.is_symlink() or not other.is_file():
+                continue
+            source = other.read_bytes()
+            if b"MMADIFF_SYNC" in source and b"MmaDiff-Source:" in source:
+                raise ValueError(
+                    f"Found another MmaDiff publisher at {other}. "
+                    "Save its settings and remove it before installing this workflow."
+                )
         template = files("mmadiff").joinpath(target.name).read_text(encoding="utf-8")
         folder.mkdir(parents=True, exist_ok=True)
         if target.exists():

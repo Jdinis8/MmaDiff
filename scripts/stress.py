@@ -13,7 +13,7 @@ from functools import partial
 from pathlib import Path
 
 from mmadiff.notebook import Cell, parse_notebook
-from mmadiff.render import to_diff, to_markdown
+from mmadiff.render import to_diff
 
 # Match constructors, not package functions like FlattenRowBox or BlockGridBox.
 BOXES = re.compile(r"\b(?:RowBox|GridBox)\s*\[")
@@ -66,14 +66,14 @@ def check(path, *, edits=False):
         row["outline"] = None if expected is None else expected == styles
         row["inputs"] = sum(s in ("Input", "Code") for s in styles)
         report = {}
-        md = to_markdown(cells, report=report)
+        diff = to_diff(cells, report=report)
         verify(report["total"] == len(cells) and not report["omitted"], "cell count mismatch")
         offset = 0
         reasons = Counter()
         for item in report["fallbacks"]:
             cell = by_path[item["path"]]
             digest = hashlib.sha256(cell.content.encode()).hexdigest()[:16]
-            offset = md.find(digest, offset)
+            offset = diff.find(digest, offset)
             verify(offset != -1, "missing fallback digest at " + item["path"])
             offset += len(digest)
             reasons[re.sub(" at offset [0-9]+$", "", item["reason"])] += 1
@@ -83,21 +83,15 @@ def check(path, *, edits=False):
         )
         row["reasons"] = dict(reasons)
         row["graphics"] = report["graphics"]
-        row["markdown"] = hashlib.sha256(md.encode()).hexdigest()
-        row["markdown_boxes"] = len(BOXES.findall(md))
-        if edits and cells:
-            check_insertion(cells, to_markdown, md)
-        del md
-        diff = to_diff(cells)
         row["diff"] = hashlib.sha256(diff.encode()).hexdigest()
         row["diff_boxes"] = len(BOXES.findall(diff))
         if edits and cells:
             check_insertion(cells, to_diff, diff)
         del diff
         if edits:
-            verify(not row["markdown_boxes"] and not row["diff_boxes"], "raw box in review")
+            verify(not row["diff_boxes"], "raw box in review")
         filtered = {}
-        to_markdown(cells, include_outputs=False, report=filtered)
+        to_diff(cells, include_outputs=False, report=filtered)
         omitted = sum(s in ("Output", "Print", "Message") for s in styles)
         verify(filtered["omitted"] == omitted, "output filter mismatch")
         verify(row["outline"] is not False, "saved outline disagrees with cell order or styles")

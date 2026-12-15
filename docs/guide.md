@@ -11,26 +11,23 @@ Commit it to apply it on GitHub. These are the defaults.
 include_messages = false
 include_print = false
 graphics = "fingerprint"
-math_inputs = false
 ```
 
 When `include_outputs` is unset, plain-text exports from `convert`, `sync`
-and the generated branch omit saved results. Markdown and local Git diffs
+and the generated branch omit saved results. Local Git diffs
 keep them. To include diagnostics, set `include_print` and `include_messages` to `true`.
 Setting `include_outputs = false` hides all three saved output styles.
-Use `graphics = "source"` to see graphics definitions. The `math_inputs` option
-only affects Markdown. Local commands use the current working tree's settings
+Use `graphics = "source"` to see graphics definitions.
+Local commands use the current working tree's settings
 even for historical comparisons. Explicit command-line switches override the
 file. The export workflow also accepts repository variables, which take
 precedence over the corresponding file settings.
 
 ## GitHub exports
 
-The workflow writes plain text to `text/` by default. Change the existing
-`MMADIFF_MARKDOWN` line under `env` in `.github/workflows/mmadiff.yml`
-to `MMADIFF_MARKDOWN: "true"` to add `markdown/` copies. The branch keeps
-earlier commits when you switch formats. The Actions preview compares only
-`.txt` files. A single push with several commits produces a combined diff.
+The workflow publishes only `.txt` files under `text/`. The first sync after
+an upgrade replaces the generated snapshot and preserves earlier commits.
+A single push with several commits produces a combined diff.
 
 ## Optional settings
 
@@ -41,16 +38,13 @@ to apply it without editing a notebook.
 | Repository variable | Default | Effect |
 |---|---|---|
 | `MMADIFF_SYNC` | `true` | Set to `false` to pause publishing. |
-| `MMADIFF_OUTPUT_DIR` | unset | Override the default folders with one relative directory for both formats, e.g. `docs/notes`. |
+| `MMADIFF_OUTPUT_DIR` | unset | Override `text/` with a relative directory, e.g. `docs/notes`. |
 | `MMADIFF_EXCLUDE` | empty | Skip repository-relative paths or globs, one per line, e.g. `archive/*`. |
-| `MMADIFF_OUTPUTS` | unset | Set to `true` to include results in text exports or `false` to omit results and diagnostics in both formats. |
+| `MMADIFF_OUTPUTS` | unset | Set to `true` to include results in text exports or `false` to omit results and diagnostics. |
 | `MMADIFF_FINGERPRINTS` | `true` | Set to `false` for full graphics source instead of compact hashes. |
 | `MMADIFF_REF` | `main` | MmaDiff version installed by other repositories. Use a reviewed commit ID to pin the converter. |
 
-The default branch publishes to `MmaDiff`. To upgrade, replace the workflow
-file and push it. The first run continues the history of the old `markdown`
-branch if MmaDiff created it for the same source branch. The old branch stays
-untouched. Other branches have independent
+The default branch publishes to `MmaDiff`. Other branches have independent
 histories, e.g. `topic/orbits` publishes to `mmadiff/topic/orbits`. Reserve
 these destinations for generated files. The workflow refuses to replace
 unrelated history. It never writes to the source branch.
@@ -65,13 +59,11 @@ stops publication and leaves the previous snapshot in place.
 
 ```sh
 mmadiff sync
-mmadiff sync --markdown
 mmadiff sync --output-dir docs/notes --exclude 'archive/*' --no-outputs
 ```
 
-Local sync updates only the requested formats. Use `--markdown` to keep both in sync.
-Repeat `--exclude` for multiple patterns. Local sync reads working copies of tracked notebooks, includes saved
-outputs and leaves staging and committing to you. Add new notebooks to Git
+Repeat `--exclude` for multiple patterns. Local sync reads working copies of tracked notebooks, omits saved
+outputs by default and leaves staging and committing to you. Add new notebooks to Git
 before running it. Edit the notebook as the source of truth. Generated files
 carry a marker so sync can update them and remove obsolete tracked copies
 after renames or deletions. It refuses to replace unmarked files.
@@ -167,52 +159,33 @@ From the repository root, try the following commands after installation.
 ```sh
 mmadiff convert tests/notebooks/basics.nb
 mmadiff convert tests/notebooks/orbit.nb -o orbit.txt
-mmadiff convert tests/notebooks/orbit.nb --markdown --math-inputs > orbit.md
-mmadiff convert tests/notebooks/graphics.nb --markdown --no-outputs
 ```
 
-Text is the default. Choose Markdown with `--markdown` or an explicit `-o FILE.md`.
-Open `orbit.md` in a Markdown viewer with LaTeX support. The mean motion
-equation should appear as
-
-$$
-n=\sqrt{\frac{G\,M}{{a}^{3}}}
-$$
-
-In Markdown, inputs appear in Wolfram code blocks and saved formulas appear
-as display math. Use `--math-inputs` for mathematical input cells and
-`--no-outputs` to omit Output, Message and Print cells. The equivalent Python is
+Without `-o`, the command prints the text to the terminal. The orbit example
+includes `n = Sqrt[G M / a^3]`. To get the same text from Python, use
 
 ```python
 from mmadiff.notebook import read_notebook
-from mmadiff.render import to_markdown
+from mmadiff.sync import render_file
 
 cells = read_notebook("tests/notebooks/orbit.nb")
-print(to_markdown(cells, math_inputs=True))
+print(render_file(cells), end="")
 ```
 
-The converter handles headings, text, inline math, rows, fractions, square
-roots, superscripts, subscripts and overscripts. It reconstructs the displayed
-notation for review. It does not evaluate expressions or guarantee executable
-code. For supported xAct tensors, the converter checks upper and lower index
-positions against the stored expression when the slots are available. It handles
-common spinor indices, contractions, derivative displays and xPert labels.
+The converter handles headings, inline math, fractions, powers, roots and
+subscripts. For supported interpreted expressions such as xAct tensors, it
+uses the stored expression, so changes to indices remain visible.
 Long rows break at operators or argument boundaries so edits to individual
 terms are easier to find in Git.
 
 ### Review unsupported expressions
 
 By default the generated branch and local commands summarize unsupported cells
-with a short SHA-256 fingerprint. When possible, a plain expression accompanies
-a formula that could not be typeset. A Markdown comment records a fingerprint
-of the stored meaning for interpreted formulas, so a change behind an identical
-display remains visible in the source diff.
-
-Use `--raw` to include fallback source, graphics and the underlying Wolfram
-expressions for interpreted formulas in Markdown. For example, use
+with a short SHA-256 fingerprint. Use `--raw` to include fallback source
+and the original expressions for visible graphics.
 
 ```sh
-mmadiff convert notebook.nb --raw -o review.md
+mmadiff convert notebook.nb --raw -o review.txt
 mmadiff textconv --raw notebook.nb
 mmadiff sync --raw
 ```
@@ -224,7 +197,7 @@ after a converter update may change files even when their notebooks are unchange
 ### Check conversion coverage
 
 ```sh
-mmadiff convert tests/notebooks/orbit.nb --report -o orbit.md 2> report.json
+mmadiff convert tests/notebooks/orbit.nb --report -o orbit.txt 2> report.json
 ```
 
 The JSON report goes to standard error. It counts all cells, omitted cells,
@@ -246,24 +219,7 @@ Text exports keep plotting commands and skip saved graphics by default.
 Set `include_outputs = true` to see the same short SHA-256 fingerprints
 for saved graphics that local Git diffs show. A change to the underlying expression, including
 formatting or compressed data, changes its fingerprint even if the image
-looks identical. Use `--no-fingerprints` to show full graphics source. The default requires no
-image rendering and adds no SVG files to the branch.
-
-### Export 2D graphics locally
-
-```sh
-mmadiff convert tests/notebooks/graphics.nb --graphics -o graphics.md
-```
-
-Open `graphics.md` in a Markdown viewer. The saved circle is linked from
-`graphics.figure-3.2.svg` beside it. Keep both files together. Expand
-**Graphics source** to inspect the original expression when reviewing a diff.
-The `--graphics` flag requires `-o FILE.md` so the converter knows where to save figures.
-
-Supported drawings use numeric coordinates, circles, disks, points, lines,
-rectangles, polygons, RGB colors and gray levels. The preview fits the drawing
-to a white background with equal axis scales. Graphics with unsupported options,
-axes, compressed data, labels or 3D content retain the full source instead.
+looks identical. Use `--no-fingerprints` to show full graphics source.
 
 ## Inspect a notebook
 

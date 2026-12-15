@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 from mmadiff.notebook import Cell, parse_notebook
-from mmadiff.render import to_diff, to_markdown
+from mmadiff.render import to_diff
 
 
 def code(box):
@@ -34,13 +34,13 @@ class ConversionTests(unittest.TestCase):
 
     def test_legacy(self):
         cells = parse_notebook(r'Notebook[{Cell[BoxData[\(a + b\)], "Input"]}]')
-        self.assertIn("a + b", to_markdown(cells))
-        self.assertNotIn("raw source", to_markdown(cells))
+        self.assertIn("a + b", to_diff(cells))
+        self.assertNotIn("raw source", to_diff(cells))
 
     def test_matrix(self):
         grid = 'GridBox[{{"1","2"},{"3",FractionBox["1","2"]}}]'
         cell = Cell((1,), "Output", f"BoxData[TagBox[{grid}, MatrixForm]]")
-        self.assertIn(r"\begin{matrix}1 & 2 \\ 3 & \frac{1}{2}\end{matrix}", to_markdown([cell]))
+        self.assertIn("{{1, 2}, {3, 1 / 2}}", to_diff([cell]))
         self.assertEqual(code(grid), "{{1, 2}, {3, 1 / 2}}")
 
     def test_message(self):
@@ -74,7 +74,7 @@ class ConversionTests(unittest.TestCase):
     def test_bad_grid_and_dynamic_output(self):
         for body in ('GridBox[{{"a"},{"b","c"}}]', 'DynamicModuleBox[{}, "value"]'):
             source = f"BoxData[{body}]"
-            result = to_markdown([Cell((1,), "Output", source)])
+            result = to_diff([Cell((1,), "Output", source)])
             self.assertIn("SHA-256", result)
             self.assertNotIn(source, result)
-            self.assertIn(source, to_markdown([Cell((1,), "Output", source)], raw=True))
+            self.assertIn(source, to_diff([Cell((1,), "Output", source)], raw=True))

@@ -113,9 +113,3 @@ def _breaks(parts):
         return set()
     min_depth = min(candidates)[0]
     return {i for level, i in candidates if level == min_depth}
-
-
-def math_row(parts):
-    # Newlines in TeX source isolate terms in a Git diff without changing the formula.
-    breaks = _breaks(parts)
-    return "".join(part + ("\n" if i in breaks else "") for i, part in enumerate(parts))

@@ -103,25 +103,19 @@ class PublishTests(unittest.TestCase):
         self.assertIn("Experiment", self.remote_git("show", "mmadiff/topic/demo:" + path))
         self.assertIn("After", self.remote_git("show", "MmaDiff:" + path))
 
-    def test_markdown_is_additive_and_optional(self):
-        self.assertIn('MMADIFF_MARKDOWN: "false"', WORKFLOW.read_text())
+    def test_upgrade_keeps_history_and_publishes_only_text(self):
+        self.git("checkout", "-qb", "MmaDiff")
+        self.git("rm", "-q", "my notes.nb")
+        self.git("commit", "-qm", "Previous export", "-m", "MmaDiff-Source: main")
+        previous = self.git("rev-parse", "HEAD")
+        self.git("push", "-q", "origin", "HEAD")
+        self.git("checkout", "-q", "main")
         self.publish()
-        txt = "text/my notes.txt"
-        md = "markdown/my notes.md"
-        first = self.remote_git("rev-parse", "MmaDiff")
-        self.assertEqual(self.remote_git("show", "MmaDiff:" + txt), "[Title]\nBefore")
-        self.publish(MMADIFF_MARKDOWN="true")
-        self.assertEqual(self.remote_git("rev-parse", "MmaDiff^"), first)
-        self.assertIn("# Before", self.remote_git("show", "MmaDiff:" + md))
-        self.assertEqual(self.remote_git("diff", first, "MmaDiff", "--", txt), "")
-        self.save("After")
-        self.publish(MMADIFF_MARKDOWN="true")
-        self.assertIn("# After", self.remote_git("show", "MmaDiff:" + md))
-        self.assertIn("After", self.remote_git("show", "MmaDiff:" + txt))
-        self.assertNotIn("my notes.md", (self.root / "summary").read_text())
-        self.publish(MMADIFF_MARKDOWN="false")
-        self.assertEqual(self.remote_git("ls-tree", "-r", "--name-only", "MmaDiff"), txt)
-        self.assertIn("MMADIFF_MARKDOWN", self.publish(success=False, MMADIFF_MARKDOWN="typo"))
+        self.assertEqual(self.remote_git("rev-parse", "MmaDiff^"), previous)
+        self.assertEqual(
+            self.remote_git("ls-tree", "-r", "--name-only", "MmaDiff"), "text/my notes.txt"
+        )
+        self.assertEqual(self.remote_git("show", "MmaDiff^:README.md"), "Unrelated file")
 
     def test_remove_last_notebook(self):
         self.publish()
@@ -142,11 +136,8 @@ class PublishTests(unittest.TestCase):
             self.publish()
         self.assertEqual(self.remote_git("show", "MmaDiff:text/my notes.txt"), "[Input]\nx")
         self.assertEqual(self.remote_git("rev-list", "--count", "MmaDiff"), "1")
-        self.publish(MMADIFF_MARKDOWN="true")
-        self.assertIn("456", self.remote_git("show", "MmaDiff:markdown/my notes.md"))
-        self.assertNotIn("456", self.remote_git("show", "MmaDiff:text/my notes.txt"))
 
-    def test_graphics_diff_without_svg(self):
+    def test_opt_in_graphics_fingerprint(self):
         example = Path(__file__).parent / "notebooks" / "graphics.nb"
         shutil.copy(example, self.repo / "my notes.nb")
         self.git("commit", "-qam", "Add circle")
@@ -165,23 +156,6 @@ class PublishTests(unittest.TestCase):
         after = self.remote_git("show", "MmaDiff:" + path)
         self.assertNotEqual(before, after)
         self.assertNotIn(".svg", after)
-
-    def test_upgrade_preserves_markdown_history(self):
-        self.publish()
-        self.remote_git("branch", "-m", "MmaDiff", "markdown")
-        previous = self.remote_git("rev-parse", "markdown")
-        self.publish()
-        self.assertEqual(self.remote_git("rev-parse", "MmaDiff"), previous)
-        self.save("Next")
-        self.publish()
-        self.assertEqual(self.remote_git("rev-parse", "MmaDiff^"), previous)
-        self.assertEqual(self.remote_git("rev-parse", "markdown"), previous)
-
-    def test_unrelated_old_branch_is_ignored(self):
-        self.git("push", "-q", "origin", "HEAD:refs/heads/markdown")
-        self.publish()
-        self.assertEqual(self.remote_git("rev-parse", "markdown"), self.git("rev-parse", "HEAD"))
-        self.assertEqual(self.remote_git("rev-list", "--count", "MmaDiff"), "1")
 
     def test_unrelated_destination(self):
         self.git("push", "-q", "origin", "HEAD:refs/heads/MmaDiff")

@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 from mmadiff.notebook import Cell
-from mmadiff.render import to_diff, to_markdown
+from mmadiff.render import to_diff
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -111,21 +111,21 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(dest.read_text(), "custom")
 
     def test_workflow_upgrade_avoids_duplicate_publishers(self):
-        legacy = self.root / ".github/workflows/markdown.yml"
+        legacy = self.root / ".github/workflows/old-sync.yml"
         legacy.parent.mkdir(parents=True)
         legacy.write_bytes((ROOT / ".github/workflows/mmadiff.yml").read_bytes())
-        self.assertIn("markdown.yml", self.call("mmadiff", "init", "--github", fail=True))
+        self.assertIn("old-sync.yml", self.call("mmadiff", "init", "--github", fail=True))
         self.assertFalse(legacy.with_name("mmadiff.yml").exists())
-        legacy.write_text("name: Check Markdown")
+        legacy.write_text("name: Other workflow")
         self.call("mmadiff", "init", "--github")
-        self.assertEqual(legacy.read_text(), "name: Check Markdown")
+        self.assertEqual(legacy.read_text(), "name: Other workflow")
 
     def test_text_exports_skip_saved_results(self):
         self.save("2", "1")
         self.commit()
         dest = self.root / "example.txt"
         self.call("mmadiff", "convert", self.src, "-o", dest)
-        self.call("mmadiff", "sync", "--markdown")
+        self.call("mmadiff", "sync")
         synced = self.root / "text/equations/a file.txt"
         preview = self.call("mmadiff", "convert", self.src)
         for text in (preview, dest.read_text(encoding="utf-8"), synced.read_text(encoding="utf-8")):
@@ -138,14 +138,14 @@ class ReleaseTests(unittest.TestCase):
     def test_shared_preferences(self):
         self.save("2", "1")
         self.config.write_text(
-            "include_messages = false\ninclude_print = false\nmath_inputs = true\n",
+            "include_messages = false\ninclude_print = false\ninclude_outputs = true\n",
             encoding="utf-8",
         )
         self.commit()
-        self.call("mmadiff", "sync", "--markdown")
-        md = (self.root / "markdown/equations/a file.md").read_text(encoding="utf-8")
-        self.assertIn("{x}^{2}", md)
-        for text in [md, self.call("mmadiff", "diff")]:
+        self.call("mmadiff", "sync")
+        txt = (self.root / "text/equations/a file.txt").read_text(encoding="utf-8")
+        self.assertIn("x^2", txt)
+        for text in [txt, self.call("mmadiff", "diff")]:
             self.assertNotIn("message", text)
             self.assertNotIn("log", text)
             self.assertIn("9", text)
@@ -157,9 +157,9 @@ class ReleaseTests(unittest.TestCase):
 class GeneralNotationTests(unittest.TestCase):
     def test_calculus(self):
         source = r'BoxData[SubsuperscriptBox["\[Integral]","0","\[Infinity]"]]'
-        self.assertIn(r"\int_{0}^{\infty }", to_markdown([Cell((1,), "Output", source)]))
+        self.assertIn("Subsuperscript[∫, 0, ∞]", to_diff([Cell((1,), "Output", source)]))
         source = r'BoxData[UnderoverscriptBox["\[Sum]","i","n"]]'
-        self.assertIn(r"\sum_{i}^{n}", to_markdown([Cell((1,), "Output", source)]))
+        self.assertIn("Underoverscript[∑, i, n]", to_diff([Cell((1,), "Output", source)]))
 
     def test_symbolic_edit_is_preserved(self):
         original = Cell((1,), "Input", r'BoxData[RowBox[{"\[Alpha]","+","\[Alpha]"}]]')

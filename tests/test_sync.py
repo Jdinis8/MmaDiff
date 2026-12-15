@@ -42,20 +42,14 @@ class SyncTests(unittest.TestCase):
         self.sync()
         self.assertEqual(self.txt.read_text(encoding="utf-8"), compact)
 
-    def test_optional_markdown(self):
+    def test_sync_leaves_other_files_alone(self):
+        other = self.txt.with_suffix(".md")
+        other.parent.mkdir(parents=True)
+        other.write_text("Keep me", encoding="utf-8")
+        self.git("add", ".")
         self.sync()
-        md = self.root / "markdown" / "my notes" / "orbit.md"
-        self.assertFalse(md.exists())
-        original = self.txt.read_bytes()
-        subprocess.check_output(["mmadiff", "sync", "--markdown"], cwd=self.root)
-        self.assertIn("# First", md.read_text(encoding="utf-8"))
-        self.assertEqual(original, self.txt.read_bytes())
-        md.write_text("handwritten", encoding="utf-8")
-        result = subprocess.run(
-            ["mmadiff", "sync", "--markdown"], cwd=self.root, check=False, capture_output=True
-        )
-        self.assertEqual(result.returncode, 2)
-        self.assertEqual(md.read_text(), "handwritten")
+        self.assertTrue(self.txt.exists())
+        self.assertEqual(other.read_text(), "Keep me")
 
     def test_mirror(self):
         other = self.root / "orbit.nb"

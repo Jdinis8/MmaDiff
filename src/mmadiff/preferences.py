@@ -7,7 +7,6 @@ _DEFAULTS = {
     "include_print": False,
     "include_messages": False,
     "graphics": "fingerprint",
-    "math_inputs": False,
 }
 
 
@@ -40,7 +39,7 @@ def preferences():
         if (root / ".git").exists():
             break
     settings["fingerprints"] = settings.pop("graphics") == "fingerprint"
-    # Leave the default to the selected format unless explicitly configured.
+    # Leave the default to the Git driver or text exporter unless explicitly configured.
     if settings["include_outputs"] is None:
         del settings["include_outputs"]
     return settings

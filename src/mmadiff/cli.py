@@ -47,7 +47,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--github", action="store_true", help="Write only .github/workflows/mmadiff.yml"
     )
     mirror = commands.add_parser("sync", help="Mirror tracked notebooks as text")
-    mirror.add_argument("--markdown", action="store_true", help="Also generate Markdown")
     mirror.add_argument("--output-dir", help="Relative destination directory")
     mirror.add_argument(
         "--exclude", action="append", default=[], help="Skip a path glob (repeatable)"
@@ -55,13 +54,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     inspect = commands.add_parser("inspect", help="List cells in notebook order")
     inspect.add_argument("notebook", help="Path to a text-format .nb file")
     inspect.add_argument("--json", action="store_true", help="Include full cell source as JSON")
-    convert = commands.add_parser("convert", help="Write plain text or Markdown")
-    convert.add_argument("--markdown", action="store_true", help="Render Markdown instead of text")
+    convert = commands.add_parser("convert", help="Write plain text")
     convert.add_argument("notebook", help="Path to a text-format .nb file")
-    convert.add_argument("-o", "--output", type=Path, help="Write a .txt or .md file")
-    convert.add_argument("--graphics", action="store_true", help="Export SVG figures with -o")
+    convert.add_argument("-o", "--output", type=Path, help="Write a .txt file")
     convert.add_argument("--report", action="store_true", help="Write a JSON report to stderr")
-    convert.add_argument("--math-inputs", action="store_true", help="Show inputs as LaTeX")
     textconv = commands.add_parser("textconv", help="Print a plain-text view for Git diffs")
     textconv.add_argument("notebook", help="Path supplied by Git")
     for command in (convert, mirror, textconv, diff):
@@ -80,8 +76,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not args.command:
         parser.print_help()
         return 0
-    if args.command == "convert" and args.graphics and not args.output:
-        convert.error("--graphics requires -o FILE.md")
     try:
         if args.command == "init":
             print(repository.initialize(args.github))
@@ -106,29 +100,20 @@ def main(argv: Sequence[str] | None = None) -> int:
             if args.no_fingerprints:
                 options["fingerprints"] = False
             if args.command == "sync":
-                changed = sync(
-                    output=args.output_dir, markdown=args.markdown, exclude=args.exclude, **options
-                )
+                changed = sync(output=args.output_dir, exclude=args.exclude, **options)
                 print(f"Generated files changed: {changed}")
                 return 0
             if args.command == "textconv":
-                options.pop("math_inputs")
                 _textconv(Path(args.notebook), options)
                 return 0
         cells = read_notebook(args.notebook)
         if args.command == "convert":
-            suffix = ".md" if args.markdown or args.math_inputs else ".txt"
-            if args.output:
-                if suffix == ".md" and args.output.suffix != ".md":
-                    convert.error("--markdown and --math-inputs require a .md output path")
-                suffix = args.output.suffix
             report = {} if args.report else None
-            options["math_inputs"] |= args.math_inputs
             options["report"] = report
             if args.output:
-                export(cells, args.output, graphics=args.graphics, **options)
+                export(cells, args.output, **options)
             else:
-                sys.stdout.buffer.write(render_file(cells, suffix, **options).encode("utf-8"))
+                sys.stdout.buffer.write(render_file(cells, **options).encode("utf-8"))
             if report is not None:
                 print(json.dumps(report, indent=2), file=sys.stderr)
             return 0

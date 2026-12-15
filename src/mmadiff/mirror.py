@@ -11,7 +11,7 @@ from pathlib import Path
 from .notebook import parse_notebook
 from .preferences import preferences
 from .preview import preview
-from .sync import MARKER, destinations, excluded, render_file
+from .sync import excluded, output_dir, render_file
 
 
 def _git(*args, data=None, env=None):
@@ -38,7 +38,7 @@ def _key(settings):
     return digest.hexdigest()
 
 
-def _cached(previous, key, roots):
+def _cached(previous, key, root):
     if not previous:
         return {}
     title = _git("log", "-1", "--format=%s", previous).decode().strip()
@@ -57,40 +57,35 @@ def _cached(previous, key, roots):
         )
         if fetch.returncode:
             return {}
-    outputs = _files(previous, (b".txt", b".md"))
+    outputs = _files(previous, b".txt")
     result = {}
     for name, oid in _files(source, b".nb").items():
-        paths = _paths(name, roots)
-        if all(path in outputs for path in paths.values()):
-            result[oid] = {ext: outputs[path] for ext, path in paths.items()}
+        path = _destination(name, root)
+        if path in outputs:
+            result[oid] = outputs[path]
     return result
 
 
-def _paths(name, roots):
-    return {ext: (root / Path(name).with_suffix(ext)).as_posix() for ext, root in roots.items()}
+def _destination(name, root):
+    return (root / Path(name).with_suffix(".txt")).as_posix()
 
 
-def _convert(name, oid, options, roots):
+def _convert(name, oid, options):
     raw = _git("cat-file", "blob", oid)
     try:
         cells = parse_notebook(raw.decode("utf-8-sig"))
         del raw
         report = {}
-        blobs = {}
-        for ext in roots:
-            text = render_file(cells, ext, report=report if ext == ".txt" else None, **options)
-            data = text.encode("utf-8")
-            if ext == ".md":
-                data = MARKER + data
-            blobs[ext] = _git("hash-object", "-w", "--stdin", data=data).decode().strip()
+        data = render_file(cells, report=report, **options).encode("utf-8")
+        blob = _git("hash-object", "-w", "--stdin", data=data).decode().strip()
     except ValueError as exc:
         raise ValueError(f"{name}: {exc}") from exc
-    return blobs, len(report["fallbacks"])
+    return blob, len(report["fallbacks"])
 
 
-def build_tree(previous, roots, exclude, options):
-    key = _key((roots, exclude, options))
-    cache = _cached(previous, key, roots)
+def build_tree(previous, root, exclude, options):
+    key = _key((root, exclude, options))
+    cache = _cached(previous, key, root)
     index = bytearray()
     converted = reused = fallbacks = 0
     for name, oid in _files("HEAD", b".nb").items():
@@ -99,11 +94,11 @@ def build_tree(previous, roots, exclude, options):
         if oid in cache:
             reused += 1
         else:
-            cache[oid], count = _convert(name, oid, options, roots)
+            cache[oid], count = _convert(name, oid, options)
             fallbacks += count
             converted += 1
-        for ext, dest in _paths(name, roots).items():
-            index.extend(f"100644 {cache[oid][ext]}\t".encode() + os.fsencode(dest) + b"\0")
+        dest = _destination(name, root)
+        index.extend(f"100644 {cache[oid]}\t".encode() + os.fsencode(dest) + b"\0")
 
     # Batch all paths into a disposable index. Never check out the mirror or
     # stage the user's changes. Removed and excluded notebooks drop out here.
@@ -115,15 +110,15 @@ def build_tree(previous, roots, exclude, options):
     return tree, key, converted, reused, fallbacks
 
 
-def _flag(name, default="true"):
-    value = (os.environ.get(name) or default).lower()
+def _flag(name):
+    value = os.environ[name].lower()
     if value not in ("true", "false"):
         raise ValueError(f"{name} must be true or false")
     return value == "true"
 
 
 def main():
-    roots = destinations(os.environ.get("MMADIFF_OUTPUT_DIR"), _flag("MMADIFF_MARKDOWN", "false"))
+    root = output_dir(os.environ.get("MMADIFF_OUTPUT_DIR") or "text")
     patterns = [p.strip() for p in os.getenv("MMADIFF_EXCLUDE", "").splitlines() if p.strip()]
     options = preferences()
     for key, variable in (
@@ -132,7 +127,7 @@ def main():
     ):
         if os.environ.get(variable):
             options[key] = _flag(variable)
-    result = build_tree(sys.argv[1], roots, patterns, options)
+    result = build_tree(sys.argv[1], root, patterns, options)
     tree, key, converted, reused, fallbacks = result
     with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as summary:
         print(

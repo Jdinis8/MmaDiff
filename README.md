@@ -2,7 +2,7 @@
 
 Push a Mathematica notebook and review a plain-text diff on GitHub. No local
 installation or Mathematica license is needed. Text files keep headings, prose
-and inputs. Saved outputs are omitted and Markdown is off by default.
+and inputs. Saved outputs are omitted by default.
 
 ```diff
  [Input]
@@ -17,9 +17,8 @@ Enable GitHub Actions and allow the workflow to create and update the
 branch, run these commands to download [the workflow](https://github.com/Jdinis8/MmaDiff/blob/main/.github/workflows/mmadiff.yml)
 and push it. The download replaces any existing copy of this workflow.
 
-**Upgrading?** If `.github/workflows/markdown.yml` is your old MmaDiff workflow,
-save any custom settings and run `git rm .github/workflows/markdown.yml` first.
-Commit the removal and the new file together so only one workflow runs.
+If you already have a differently named MmaDiff workflow, remove that workflow
+in the same commit to avoid running two publishers.
 
 ```sh
 mkdir -p .github/workflows
@@ -34,22 +33,6 @@ branch. For example, `research/orbit.nb` becomes `text/research/orbit.txt`.
 Push your next notebook edit as usual. Open **Actions → Sync notebook diffs**
 for the text diff, or open the `.txt` file on **MmaDiff** and click **History**.
 You never need to merge or pull the generated branch.
-
-## Optional Markdown
-
-To generate Markdown **alongside the text files**, change one line near the
-top of `.github/workflows/mmadiff.yml` from `"false"` to `"true"`.
-
-```yaml
-env:
-  MMADIFF_MARKDOWN: "true"
-```
-
-Commit and push the edited workflow. You’ll also get
-`markdown/research/orbit.md`. The Actions preview still shows only text.
-
-Earlier commits stay available. The first text-only snapshot removes the old
-`.md` copies from the branch tip unless you enable the flag before pushing.
 
 ## Review locally
 
@@ -75,19 +58,17 @@ This shows the latest commit without changing your repository. Other useful comm
 | `mmadiff init` | Enable `git diff` and `git show` in this clone. |
 | `mmadiff init --github` | Install the workflow in a new repository instead of downloading it. |
 | `mmadiff convert notes.nb -o notes.txt` | Export one notebook as text. |
-| `mmadiff convert notes.nb --markdown` | Print Markdown instead of text. |
 | `mmadiff sync` | Export tracked notebooks to `text/`. |
-| `mmadiff sync --markdown` | Also write Markdown copies to `markdown/`. |
 
 ## What the diff shows
 
 Reevaluating a notebook and changing only saved results leaves the default
 `.txt` files unchanged. This includes saved plots. The plotting code stays visible.
 To include results in GitHub text exports, set the Actions repository variable
-`MMADIFF_OUTPUTS` to `true`. Local Git diffs and optional Markdown retain results
-by default. MmaDiff skips metadata, print logs and messages by default and
+`MMADIFF_OUTPUTS` to `true`. Local Git diffs retain results by default.
+MmaDiff skips metadata, print logs and messages by default and
 never evaluates notebook code.
-A short fingerprint flags a change to a graphic or unsupported expression.
+Short fingerprints flag changes to unsupported expressions and any included graphics.
 Use `--raw` for fallback source or `git show --no-textconv HEAD` for the original
 commit, including options such as initialization flags. Review output is a
 reading aid. It cannot establish mathematical equivalence.

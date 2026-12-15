@@ -4,7 +4,7 @@ import json
 import unittest
 
 from mmadiff.notebook import Cell, parse_notebook
-from mmadiff.render import to_diff, to_markdown
+from mmadiff.render import to_diff
 
 
 class ReadabilityTests(unittest.TestCase):
@@ -13,14 +13,11 @@ class ReadabilityTests(unittest.TestCase):
         src = "Notebook[{" + group + "}]"
         before = parse_notebook(src)
         after = parse_notebook(src.replace("Notebook[{", 'Notebook[{Cell["note","Text"],'))
-        for render in (to_markdown, to_diff):
-            self.assertEqual(
-                render(after), render(after[:1]).rstrip("\n") + "\n\n" + render(before)
-            )
-            self.assertNotIn("BoxData", render(before))
-            self.assertNotEqual(render(before), render(parse_notebook(src.replace('"a"', '"b"'))))
+        self.assertEqual(to_diff(after), to_diff(after[:1]).rstrip("\n") + "\n\n" + to_diff(before))
+        self.assertNotIn("BoxData", to_diff(before))
+        self.assertNotEqual(to_diff(before), to_diff(parse_notebook(src.replace('"a"', '"b"'))))
         report = {}
-        to_markdown(after, report=report)
+        to_diff(after, report=report)
         self.assertEqual(report["fallbacks"][0]["path"], "2.1")
 
     def test_long_sum_one_changed_line(self):
@@ -28,15 +25,14 @@ class ReadabilityTests(unittest.TestCase):
         row = ',"+",'.join(json.dumps(term) for term in terms)
         source = "BoxData[RowBox[{" + row + "}]]"
         for style in ("Input", "Output"):
-            for render in (to_markdown, to_diff):
-                before = render([Cell((1,), style, source)]).splitlines()
-                edit = source.replace("coefficient7", "changed")
-                after = render([Cell((1,), style, edit)]).splitlines()
-                self.assertGreaterEqual(len(before), len(terms))
-                self.assertEqual(len(before), len(after))
-                changed = [a for a, b in zip(before, after, strict=True) if a != b]
-                self.assertEqual(len(changed), 1)
-                self.assertIn("coefficient7", changed[0])
+            before = to_diff([Cell((1,), style, source)]).splitlines()
+            edit = source.replace("coefficient7", "changed")
+            after = to_diff([Cell((1,), style, edit)]).splitlines()
+            self.assertGreaterEqual(len(before), len(terms))
+            self.assertEqual(len(before), len(after))
+            changed = [a for a, b in zip(before, after, strict=True) if a != b]
+            self.assertEqual(len(changed), 1)
+            self.assertIn("coefficient7", changed[0])
 
     def test_long_literal_is_not_split(self):
         literal = '"a + b, c - d; " ' * 30
@@ -52,36 +48,32 @@ class ReadabilityTests(unittest.TestCase):
         meaning = r"CD[-c][T[a,-B\[Dagger]] v[-a]]"
         source = f"BoxData[InterpretationBox[StyleBox[{display}],{meaning}]]"
         cell = Cell((1,), "Output", source)
-        result = to_markdown([cell])
-        self.assertIn(r"{\nabla }_{c}{T}_{1}{}^{a}{}_{B\dagger }\,v{}_{a}", result)
+        result = to_diff([cell])
         self.assertNotIn("GridBox", result)
         self.assertIn("CD[-c][T[a,-B†] v[-a]]", to_diff([cell]))
         self.assertIn(meaning, to_diff([cell], raw=True))
-        self.assertNotEqual(
-            result, to_markdown([Cell((1,), "Output", source.replace("CD[", "PD["))])
-        )
+        self.assertNotEqual(result, to_diff([Cell((1,), "Output", source.replace("CD[", "PD["))]))
 
     def test_xpert_and_spinor_slots(self):
         grid = r'GridBox[{{"h",StyleBox[GridBox[{{"1"," "},{" ","B\[Dagger]"}}]]}}]'
         meaning = r"h[xAct`xTensor`LI[1], - B\[Dagger]]"
         source = f"BoxData[InterpretationBox[StyleBox[{grid}],{meaning}]]"
-        self.assertIn(r"h{}^{1}{}_{B\dagger }", to_markdown([Cell((1,), "Output", source)]))
-        mismatch = source.replace("- B", "B")
-        self.assertIn("inconsistent tensor index", to_markdown([Cell((1,), "Output", mismatch)]))
+        result = to_diff([Cell((1,), "Output", source)])
+        self.assertIn("h[xAct`xTensor`LI[1], - B†]", result)
+        changed = source.replace("- B", "B")
+        self.assertNotEqual(result, to_diff([Cell((1,), "Output", changed)]))
 
     def test_inline_label_retains_enclosing_code(self):
         expression = r'PrintAs[T]="\!\(\*OverscriptBox[\(T\), \(_\)]\)"'
         cell = Cell((1,), "Input", "BoxData[" + json.dumps(expression) + "]")
-        for render in (to_markdown, to_diff):
-            self.assertIn('PrintAs[T]="OverBar[T]"', render([cell]))
-            self.assertIn("OverscriptBox", render([cell], raw=True))
+        self.assertIn('PrintAs[T]="OverBar[T]"', to_diff([cell]))
+        self.assertIn("OverscriptBox", to_diff([cell], raw=True))
 
     def test_embedded_box_preserves_surrounding_edit(self):
         source = 'BoxData["f[RowBox[{a,b}]] + z"]'
         cell = Cell((1,), "Input", source)
-        for render in (to_markdown, to_diff):
-            self.assertIn("] + z", render([cell]))
-            self.assertNotIn("RowBox[", render([cell]))
-            self.assertNotEqual(
-                render([cell]), render([Cell((1,), "Input", source.replace("a,b", "a,c"))])
-            )
+        self.assertIn("] + z", to_diff([cell]))
+        self.assertNotIn("RowBox[", to_diff([cell]))
+        self.assertNotEqual(
+            to_diff([cell]), to_diff([Cell((1,), "Input", source.replace("a,b", "a,c"))])
+        )

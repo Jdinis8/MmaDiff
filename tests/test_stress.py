@@ -3,7 +3,7 @@
 import unittest
 
 from mmadiff.notebook import NotebookError, parse_notebook
-from mmadiff.render import to_diff, to_markdown
+from mmadiff.render import to_diff
 
 
 class StressTests(unittest.TestCase):
@@ -14,7 +14,7 @@ class StressTests(unittest.TestCase):
         cells = parse_notebook(src)
         self.assertEqual(cells[0].content, f"BoxData[{box}]")
         self.assertEqual(cells[1].content, '"end"')
-        self.assertIn(box[2:-2], to_markdown(cells))
+        self.assertIn(box[2:-2], to_diff(cells))
         with self.assertRaisesRegex(NotebookError, "Unclosed literal box"):
             parse_notebook(r"Notebook[{Cell[BoxData[\(a]]}]")
 
@@ -24,8 +24,7 @@ class StressTests(unittest.TestCase):
             r'"See \\!\\(\\*RowBox[{\"x\",\"+\",\"1\"}]\\) here"},"MessageTemplate2"]],"Message"]}]'
         )
         cells = parse_notebook(src)
-        for render in (to_markdown, to_diff):
-            self.assertIn("f::tag: See x + 1 here", render(cells))
+        self.assertIn("f::tag: See x + 1 here", to_diff(cells))
 
     def test_template_slot_retains_defaults(self):
         slot = 'TemplateSlot["key", DefaultValue -> {Cell["default", "Text"]}]'
@@ -34,7 +33,7 @@ class StressTests(unittest.TestCase):
         self.assertEqual([c.path for c in cells], [(1,), (2,)])
         self.assertEqual(cells[0].content, slot)
         report = {}
-        self.assertIn(slot, to_markdown(cells, report=report, raw=True))
+        self.assertIn(slot, to_diff(cells, report=report, raw=True))
         self.assertEqual([item["path"] for item in report["fallbacks"]], ["1"])
         self.assertIn(slot, to_diff(cells, raw=True))
         with self.assertRaises(NotebookError):
@@ -56,18 +55,16 @@ class StressTests(unittest.TestCase):
         self.assertEqual(len(original), 3000)
         self.assertEqual(original[-1].path, (1500, 2))
         edited = parse_notebook(src.replace("value799", "singleChange"))
-        for render in (to_diff, to_markdown):
-            before = render(original)
-            self.assertEqual(before.count("value"), 1500)
-            self.assertEqual(render(edited), before.replace("value799", "singleChange"))
-            self.assertNotIn("987654321", render(original, include_outputs=False))
+        before = to_diff(original)
+        self.assertEqual(before.count("value"), 1500)
+        self.assertEqual(to_diff(edited), before.replace("value799", "singleChange"))
+        self.assertNotIn("987654321", to_diff(original, include_outputs=False))
 
     def test_large_unsupported_box_and_truncation(self):
         payload = r"\"](*Cell[{}]*)λ" * 65536
         box = f'BoxData[UnknownBox["{payload}"]]'
         src = "Notebook[{Cell[" + box + ', "Output"]}]'
         cells = parse_notebook(src)
-        self.assertIn(box, to_markdown(cells, raw=True))
         self.assertIn(box, to_diff(cells, raw=True))
         with self.assertRaisesRegex(NotebookError, "Unclosed string"):
             parse_notebook(src[: len(src) // 2])
