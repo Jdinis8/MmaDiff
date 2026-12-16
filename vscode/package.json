@@ -10,7 +10,6 @@
   "engines": {"vscode":"^1.85.0"},
   "keywords": ["Mathematica", "Wolfram Language", "notebook", "diff", "git", "nb"],
   "categories": ["SCM Providers"],
-  "extensionDependencies": ["vscode.git"],
   "main": "./extension.js",
   "capabilities": {"untrustedWorkspaces":{"supported":false}},
   "contributes": {

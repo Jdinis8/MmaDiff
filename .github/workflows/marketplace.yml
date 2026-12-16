@@ -1,0 +1,46 @@
+name: Publish the VS Code extension
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing stable release tag (vX.Y.Z)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: >-
+      github.repository == 'Jdinis8/MmaDiff' &&
+      ((github.event_name == 'release' && !github.event.release.prerelease) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch and check the released VSIX
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease \
+            --jq '[.isDraft,.isPrerelease] | any' | grep -qx false
+          file="mmadiff-${TAG#v}.vsix"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$file"
+          unzip -p "$file" extension/package.json | jq -e --arg v "${TAG#v}" \
+            '.publisher=="Jdinis8" and .name=="mmadiff" and .version==$v'
+          unzip -p "$file" extension.vsixmanifest | grep -F '<GalleryFlags>Public</GalleryFlags>'
+          echo "VSIX=$file" >> "$GITHUB_ENV"
+      - name: Publish using Marketplace Trusted Publishing
+        run: npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath "$VSIX"

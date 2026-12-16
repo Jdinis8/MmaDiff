@@ -22,7 +22,9 @@ async function selectPair(selection) {
 }
 
 async function selectGit(resource, staged, read) {
-  const git = (await vscode.extensions.getExtension('vscode.git').activate()).getAPI(1);
+  const extension = vscode.extensions.getExtension('vscode.git');
+  if (!extension) throw new Error('Enable the built-in Git extension to review repository changes.');
+  const git = (await extension.activate()).getAPI(1);
   const uri = resource && (resource.resourceUri || resource);
   const label = staged ? 'staged' : 'unstaged';
   if (uri) {

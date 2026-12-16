@@ -18,7 +18,6 @@ MANIFEST = """<?xml version="1.0" encoding="utf-8"?>
     <GalleryFlags>Public</GalleryFlags>
     <Properties>
       <Property Id="Microsoft.VisualStudio.Code.Engine" Value="{engine}"/>
-      <Property Id="Microsoft.VisualStudio.Code.ExtensionDependencies" Value="vscode.git"/>
     </Properties>
     <Icon>extension/{icon}</Icon>
     <License>extension/LICENSE.txt</License>
