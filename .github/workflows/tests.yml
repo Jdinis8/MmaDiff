@@ -70,3 +70,8 @@ jobs:
           name: vscode-extension
           path: dist/*.vsix
           if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: editor-preview
+          path: dist/preview.png
+          if-no-files-found: error

@@ -33,7 +33,7 @@ class EditorTests(unittest.TestCase):
     def preview(self, mode="working", outputs="false"):
         return json.loads(
             subprocess.check_output(
-                [sys.executable, "-I", PREVIEW, mode, self.file.name, outputs], cwd=self.root
+                [sys.executable, "-I", PREVIEW, mode, outputs, self.file.name], cwd=self.root
             )
         )
 

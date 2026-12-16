@@ -42,6 +42,20 @@ def render(data, options):
     return to_diff(parse_notebook(data.decode("utf-8-sig")), **options)
 
 
+def compare(paths, outputs):
+    """Render only the two selected files, without Git or a workspace config."""
+    left, right = map(Path, paths)
+    for file in (left, right):
+        if file.suffix != ".nb" or file.is_symlink() or not file.is_file():
+            raise ValueError(f"Select two regular .nb files. Cannot read {file.name}")
+    options = {"include_outputs": outputs}
+    return {
+        "before": left.name,
+        "left": render(left.read_bytes(), options),
+        "right": render(right.read_bytes(), options),
+    }
+
+
 def preview(staged, path, outputs):
     from mmadiff.preferences import preferences
 
@@ -73,6 +87,11 @@ def preview(staged, path, outputs):
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).with_name("renderer.whl")))
     try:
-        print(json.dumps(preview(sys.argv[1] == "staged", sys.argv[2], sys.argv[3] == "true")))
+        mode, outputs, *files = sys.argv[1:]
+        if mode == "compare":
+            result = compare(files, outputs == "true")
+        else:
+            result = preview(mode == "staged", files[0], outputs == "true")
+        print(json.dumps(result))
     except (OSError, ValueError, ImportError, subprocess.CalledProcessError) as exc:
         sys.exit(str(exc))

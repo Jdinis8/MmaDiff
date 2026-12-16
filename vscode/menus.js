@@ -47,6 +47,18 @@ async function run() {
       const file = sidebar.getByText(name, {exact:true});
       await open(file, working, 'Index ↔ Saved');
       await open(file, staged, 'HEAD ↔ Index');
+      const first = sidebar.getByText('Orbit.nb', {exact:true});
+      const second = sidebar.getByText('Revised.nb', {exact:true});
+      await first.click();
+      await second.click({modifiers:['Control']});
+      await first.click({button:'right'});
+      const compare = menu.getByText('MmaDiff: Compare Two Notebooks', {exact:true});
+      await compare.click({delay:300});
+      const editor = page.locator('.part.editor');
+      await editor.locator('.tab').filter({hasText:'Orbit.nb'}).filter({hasText:'Revised.nb'}).first().waitFor();
+      await page.keyboard.press('Control+b');
+      await editor.locator('.monaco-diff-editor .line-insert').first().waitFor();
+      await editor.screenshot({path:process.env.MMADIFF_SCREENSHOT, animations:'disabled'});
     } catch (error) {
       console.error((await page.locator('body').innerText()).slice(-2000));
       throw error;
