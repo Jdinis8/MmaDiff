@@ -32,6 +32,20 @@ the workflow summary to see changes. Saved outputs are omitted by default.
 For read-only pull request summaries, use [`mode: review`](https://github.com/Jdinis8/MmaDiff/blob/main/docs/guide.md#review-a-pull-request-on-github).
 Already using the [copyable workflow](https://github.com/Jdinis8/MmaDiff/blob/main/.github/workflows/mmadiff.yml)? Keep it. Only one sync workflow is needed.
 
+## VS Code
+
+1. Install Git and Python 3.10+ if needed.
+2. [Download mmadiff-1.2.1.vsix](https://github.com/Jdinis8/MmaDiff/releases/download/v1.2.1/mmadiff-1.2.1.vsix).
+3. In VS Code, press **F1**.
+4. Run **Extensions: Install from VSIX...**
+5. Select the downloaded file.
+6. Reload VS Code if prompted.
+
+Right-click a saved `.nb` in **Explorer** or **Source Control**.
+Choose **MmaDiff: Review Unstaged Notebook** or **MmaDiff: Review Staged Notebook**.
+
+[VS Code help](vscode/README.md)
+
 ## Local use (optional)
 
 With Python 3.10+, Git and pipx installed, run
@@ -45,12 +59,6 @@ mmadiff init                       # Enable git diff and git show in this clone
 mmadiff convert notes.nb -o notes.txt
 mmadiff sync                       # Export tracked notebooks to text/
 ```
-
-## VS Code
-
-[Install the extension](vscode/README.md), save in Mathematica and right-click
-a notebook in Source Control. Choose **MmaDiff: Review Staged Notebook** to
-check exactly which visible cells you are about to commit.
 
 ## Example
 

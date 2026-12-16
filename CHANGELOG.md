@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1
+
+- Restore the Git Source Control right-click menu in VS Code.
+- Review a notebook directly from Explorer without selecting it twice.
+- Install or update the VS Code extension from a direct VSIX download.
+
 ## 1.2.0
 
 - Compare two files without Git using `mmadiff compare old.nb new.nb`.

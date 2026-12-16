@@ -3,7 +3,8 @@ set -euo pipefail
 root=$(pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
-unzip -q dist/*.vsix -d "$tmp"
+vers=$(python -c 'import json; print(json.load(open("vscode/package.json"))["version"])')
+unzip -q "dist/mmadiff-$vers.vsix" -d "$tmp"
 git init -q "$tmp/demo"
 cd "$tmp/demo"
 git config user.name Test
@@ -21,4 +22,10 @@ timeout 120 xvfb-run -a code --verbose --disable-workspace-trust --disable-exten
   --extensionDevelopmentPath="$tmp/extension" --extensionTestsPath="$root/vscode/test.js" \
   "$tmp/demo" > "$tmp/test.log" 2>&1 || { tail -80 "$tmp/test.log"; exit 1; }
 test -f staged.pass && test -f working.pass || { tail -80 "$tmp/test.log"; exit 1; }
+# Install the same artifact a user downloads. Exercise both right-click menus.
+cp "$file" another.nb
+mkdir -p "$tmp/profile/User"
+echo '{"workbench.startupEditor":"none","window.titleBarStyle":"custom","workbench.list.openMode":"doubleClick","git.openRepositoryInParentFolders":"never","extensions.autoUpdate":false}' > "$tmp/profile/User/settings.json"
+code --user-data-dir "$tmp/profile" --extensions-dir "$tmp/installed" --install-extension "$root/dist/mmadiff-$vers.vsix"
+timeout 120 xvfb-run -a node "$root/vscode/menus.js" "$tmp"
 test "$(git write-tree)" = "$before"

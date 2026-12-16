@@ -1,23 +1,32 @@
 # MmaDiff for VS Code
 
-Download `mmadiff-1.2.0.vsix` from the [release](https://github.com/Jdinis8/MmaDiff/releases/tag/v1.2.0)
-or extract it from the **vscode-extension** CI artifact. In VS Code run
-**Extensions: Install from VSIX...** and select the file.
+## Install or update
 
-Open a trusted Git repository with Git and Python 3.10+ on PATH. The extension
-includes the notebook renderer. No Mathematica or separate MmaDiff install
-is needed. Python 3.10 users with a .mmadiff.toml file also need tomli.
+1. Install Git and Python 3.10+ if needed.
+2. [Download mmadiff-1.2.1.vsix](https://github.com/Jdinis8/MmaDiff/releases/download/v1.2.1/mmadiff-1.2.1.vsix).
+3. In VS Code, press **F1**.
+4. Run **Extensions: Install from VSIX...**
+5. Select the downloaded file.
+6. Reload VS Code if prompted.
 
-1. Save the notebook in Mathematica.
-2. In VS Code, open Source Control (Ctrl+Shift+G) and right-click a changed .nb file.
-3. Choose **MmaDiff: Review Unstaged Notebook** to compare the index with the saved file.
-4. Stage normally. Choose **MmaDiff: Review Staged Notebook** to compare HEAD with what is staged.
+## Review changes
 
-Both commands are also available from the Command Palette. Each opens a fresh
-read-only snapshot. Run the command again after saving or staging.
-No notebook code runs. Nothing is staged, saved or committed by the extension.
+1. Open your Git folder in VS Code.
+2. Save the notebook in Mathematica.
+3. Right-click the `.nb` file in **Explorer** or **Source Control**.
+4. Choose a command.
 
-Saved results are hidden by default. Enable **MmaDiff: Show Outputs** and reopen
-the comparison to include results. Metadata and formatting changes can still be
-hidden. Use VS Code's ordinary Git diff to check the full notebook source.
-Set **MmaDiff: Python Path** if VS Code cannot locate your Python interpreter.
+| MmaDiff command | What you see |
+|---|---|
+| Review Unstaged Notebook | Saved edits since staging |
+| Review Staged Notebook | What your next commit includes |
+
+Run the command again after saving or staging. Previews are read-only.
+
+## Quick fixes
+
+- Missing menu? Press **F1** and type **MmaDiff**. Check Workspace Trust.
+- Missing Python? Set **MmaDiff: Python Path** in Settings.
+- Using Python 3.10 with `.mmadiff.toml`? Install `tomli` in that interpreter.
+- Want saved results? Enable **MmaDiff: Show Outputs** and reopen the preview.
+- Need metadata or formatting? Open the original Git diff.

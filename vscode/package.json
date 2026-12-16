@@ -3,7 +3,7 @@
   "displayName": "MmaDiff",
   "description": "Review staged and unstaged Mathematica notebooks side by side before committing.",
   "publisher": "Jdinis8",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "license": "MIT",
   "repository": {"type":"git","url":"https://github.com/Jdinis8/MmaDiff.git"},
   "engines": {"vscode":"^1.85.0"},
@@ -13,13 +13,17 @@
   "capabilities": {"untrustedWorkspaces":{"supported":false}},
   "contributes": {
     "commands": [
-      {"command":"mmadiff.staged","title":"Review Staged Notebook","category":"MmaDiff"},
-      {"command":"mmadiff.working","title":"Review Unstaged Notebook","category":"MmaDiff"}
+      {"command":"mmadiff.staged","title":"MmaDiff: Review Staged Notebook"},
+      {"command":"mmadiff.working","title":"MmaDiff: Review Unstaged Notebook"}
     ],
     "menus": {
+      "explorer/context": [
+        {"command":"mmadiff.working","when":"!explorerResourceIsFolder && resourceExtname == .nb","group":"navigation@10"},
+        {"command":"mmadiff.staged","when":"!explorerResourceIsFolder && resourceExtname == .nb","group":"navigation@11"}
+      ],
       "scm/resourceState/context": [
-        {"command":"mmadiff.staged","when":"scmProvider == git && scmResourceGroup == index && resourceExtname == .nb","group":"navigation@1"},
-        {"command":"mmadiff.working","when":"scmProvider == git && (scmResourceGroup == workingTree || scmResourceGroup == untracked) && resourceExtname == .nb","group":"navigation@1"}
+        {"command":"mmadiff.staged","when":"scmProvider == git && scmResourceGroup == index","group":"navigation@1"},
+        {"command":"mmadiff.working","when":"scmProvider == git && (scmResourceGroup == workingTree || scmResourceGroup == untracked)","group":"navigation@1"}
       ]
     },
     "configuration": {

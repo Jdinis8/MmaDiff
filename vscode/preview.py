@@ -49,9 +49,7 @@ def preview(staged, path, outputs):
     if not path:
         return list(files)
     if path not in files:
-        raise ValueError(
-            "This file has no changes in the selected Git view. Refresh Source Control."
-        )
+        return None
     old, new, deleted, before = files[path]
     left = git("cat-file", "blob", old) if old and old.strip("0") else None
     if deleted:

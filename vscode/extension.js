@@ -31,20 +31,35 @@ function activate(context) {
       return JSON.parse(result.stdout);
     }
 
-    const repos = uri ? [git.getRepository(uri)].filter(Boolean) : git.repositories;
-    if (!repos.length) throw new Error('Open a Git repository in VS Code first.');
-    const choices = [];
-    for (const repo of repos) {
-      const root = repo.rootUri.fsPath;
-      for (const file of await read(root, '')) {
-        choices.push({label: file, description: root, root});
+    let pick;
+    if (uri) {
+      // The Git menu is shared by the entire change group, unlike Explorer.
+      if (path.extname(uri.fsPath) !== '.nb') {
+        return vscode.window.showInformationMessage('MmaDiff: Right-click a Mathematica notebook (.nb).');
       }
+      const repo = git.getRepository(uri);
+      if (!repo) throw new Error('Open the Git repository containing this notebook.');
+      const root = repo.rootUri.fsPath;
+      pick = {root, label: path.relative(root, uri.fsPath).split(path.sep).join('/')};
+    } else {
+      if (!git.repositories.length) throw new Error('Open a Git repository in VS Code first.');
+      const choices = [];
+      for (const repo of git.repositories) {
+        const root = repo.rootUri.fsPath;
+        for (const file of await read(root, '')) {
+          choices.push({label: file, description: root, root});
+        }
+      }
+      if (!choices.length) return vscode.window.showInformationMessage('No ' + label.toLowerCase() + ' notebooks.');
+      pick = await vscode.window.showQuickPick(choices, {placeHolder: label + ' notebooks'});
+      if (!pick) return;
     }
-    if (!choices.length) return vscode.window.showInformationMessage('No ' + label.toLowerCase() + ' notebooks.');
-    let pick = uri && choices.find(c => path.resolve(c.root,c.label) === uri.fsPath);
-    if (!pick) pick = await vscode.window.showQuickPick(choices, {placeHolder: label + ' notebooks'});
-    if (!pick) return;
     const result = await read(pick.root, pick.label);
+    if (result === null) {
+      return vscode.window.showInformationMessage(
+        'No ' + label.toLowerCase() + ' changes in ' + pick.label + '.'
+      );
+    }
     const id = ++serial;
     function snapshot(side, file, text) {
       const ref = vscode.Uri.from({scheme:'mmadiff', path:'/' + id + '/' + side + '/' + file + '.txt'});
