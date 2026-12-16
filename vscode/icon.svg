@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>MmaDiff</title>
+  <rect width="256" height="256" rx="48" fill="#111925"/>
+  <g fill="#FF786F">
+    <path d="M36 68h56v16H36z"/>
+    <path d="M112 116V36h24l30 41 30-41h24v80h-22V68l-32 42-32-42v48z"/>
+  </g>
+  <g fill="#54E5A3">
+    <path d="M36 172h20v-20h16v20h20v16H72v20H56v-20H36z"/>
+    <path d="M112 220v-80h24l30 41 30-41h24v80h-22v-48l-32 42-32-42v48z"/>
+  </g>
+</svg>

@@ -1,6 +1,7 @@
 {
   "name": "mmadiff",
   "displayName": "MmaDiff",
+  "icon": "icon.png",
   "description": "Review staged and unstaged Mathematica notebooks side by side before committing.",
   "publisher": "Jdinis8",
   "version": "1.2.1",

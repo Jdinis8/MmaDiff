@@ -18,11 +18,13 @@ MANIFEST = """<?xml version="1.0" encoding="utf-8"?>
       <Property Id="Microsoft.VisualStudio.Code.Engine" Value="{engine}"/>
       <Property Id="Microsoft.VisualStudio.Code.ExtensionDependencies" Value="vscode.git"/>
     </Properties>
+    <Icon>extension/{icon}</Icon>
     <License>extension/LICENSE.txt</License>
   </Metadata>
   <Installation><InstallationTarget Id="Microsoft.VisualStudio.Code"/></Installation>
   <Dependencies/>
   <Assets>
+    <Asset Type="Microsoft.VisualStudio.Services.Icons.Default" Path="extension/{icon}" Addressable="true"/>
     <Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/>
     <Asset Type="Microsoft.VisualStudio.Services.Content.Details" Path="extension/README.md" Addressable="true"/>
   </Assets>
@@ -38,6 +40,7 @@ def main():
     target = DIST / f"mmadiff-{version}.vsix"
     types = {
         "json": "application/json",
+        "png": "image/png",
         "js": "application/javascript",
         "py": "text/plain",
         "whl": "application/octet-stream",
@@ -49,7 +52,10 @@ def main():
         package.writestr(
             "extension.vsixmanifest",
             MANIFEST.format(
-                version=version, description=meta["description"], engine=meta["engines"]["vscode"]
+                version=version,
+                description=meta["description"],
+                engine=meta["engines"]["vscode"],
+                icon=meta["icon"],
             ),
         )
         package.writestr(
@@ -61,7 +67,7 @@ def main():
             )
             + "</Types>",
         )
-        for name in ("extension.js", "package.json", "preview.py", "README.md"):
+        for name in ("extension.js", "package.json", "preview.py", "README.md", meta["icon"]):
             package.write(APP / name, "extension/" + name)
         package.write(ROOT / "LICENSE", "extension/LICENSE.txt")
         package.write(wheel, "extension/renderer.whl")
