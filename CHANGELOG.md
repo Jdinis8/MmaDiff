@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.2
+
+- Set public visibility in the VS Code Marketplace package.
+
 ## 1.2.1
 
 - Restore the Git Source Control right-click menu in VS Code.

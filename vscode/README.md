@@ -3,11 +3,12 @@
 ## Install or update
 
 1. Install Git and Python 3.10+ if needed.
-2. [Download mmadiff-1.2.1.vsix](https://github.com/Jdinis8/MmaDiff/releases/download/v1.2.1/mmadiff-1.2.1.vsix).
-3. In VS Code, press **F1**.
-4. Run **Extensions: Install from VSIX...**
-5. Select the downloaded file.
-6. Reload VS Code if prompted.
+2. Open **Extensions** in VS Code.
+3. Search for `@id:Jdinis8.mmadiff`.
+4. Click **Install** or **Update**.
+
+For manual installation, download the VSIX from [GitHub Releases](https://github.com/Jdinis8/MmaDiff/releases/latest)
+and run **Extensions: Install from VSIX...**.
 
 ## Review changes
 
