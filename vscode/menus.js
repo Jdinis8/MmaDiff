@@ -23,10 +23,15 @@ async function run() {
       const item = menu.getByText(command, {exact:true});
       await item.waitFor();
       if (other) assert.equal(await menu.getByText(other, {exact:true}).count(), 0);
-      await item.click();
-      await page.locator('.tabs-container .tab').filter({hasText:filename}).filter({hasText:expected}).first().waitFor();
+      // VS Code ignores clicks immediately following the right mouse release.
+      // Hold the button through the menu's opening guard, then verify dismissal.
+      await item.click({delay: 300});
+      await item.waitFor({state: 'hidden'});
+      const tab = page.locator('.tabs-container .tab').filter({hasText:filename}).filter({hasText:expected}).first();
+      await tab.waitFor();
       console.log('Opened ' + filename + ' ' + expected);
       await page.keyboard.press('Control+w');
+      await tab.waitFor({state: 'hidden'});
     }
     try {
       await page.locator('.monaco-workbench').waitFor();
