@@ -31,7 +31,7 @@ jobs:
           include-outputs: ${{ vars.MMADIFF_OUTPUTS || 'true' }}
           fingerprints: ${{ vars.MMADIFF_FINGERPRINTS || 'true' }}
           exclude: ${{ vars.MMADIFF_EXCLUDE }}
-      - uses: Jdinis8/MmaDiff@main
+      - uses: Jdinis8/MmaDiff@v1
         if: github.repository != 'Jdinis8/MmaDiff'
         with:
           mode: review

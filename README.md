@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: Jdinis8/MmaDiff@main
+      - uses: Jdinis8/MmaDiff@v1
         with:
           mode: sync
 ```
@@ -38,6 +38,7 @@ With Python 3.10+, Git and pipx installed, run
 
 ```sh
 pipx install git+https://github.com/Jdinis8/MmaDiff.git
+mmadiff compare old.nb new.nb       # Compare two files without a repository
 mmadiff diff                       # Review the latest commit
 mmadiff diff --staged              # Review changes before committing
 mmadiff init                       # Enable git diff and git show in this clone
@@ -45,15 +46,26 @@ mmadiff convert notes.nb -o notes.txt
 mmadiff sync                       # Export tracked notebooks to text/
 ```
 
+## VS Code
+
+[Install the extension](vscode/README.md), save in Mathematica and right-click
+a notebook in Source Control. Choose **MmaDiff: Review Staged Notebook** to
+check exactly which visible cells you are about to commit.
+
 ## Example
 
-A coefficient change in `mmadiff diff` or an Actions review looks like this.
+Git shows the saved notebook structure.
 
 ```diff
-Cells: 1 modified
-Cell 1: "2.75" → "2.95"
--energy = kineticEnergy + 2.75 * potentialEnergy[separation]
-+energy = kineticEnergy + 2.95 * potentialEnergy[separation]
+-Cell[BoxData[RowBox[{"2", "+", "2"}]], "Input", CellLabel -> "In[1]:="]
++Cell[BoxData[RowBox[{"3", "+", "2"}]], "Input", CellLabel -> "In[8]:="]
+```
+
+MmaDiff shows the edit.
+
+```diff
+-2 + 2
++3 + 2
 ```
 
 [Changelog](https://github.com/Jdinis8/MmaDiff/blob/main/CHANGELOG.md) ·

@@ -1,0 +1,33 @@
+{
+  "name": "mmadiff",
+  "displayName": "MmaDiff",
+  "description": "Review staged and unstaged Mathematica notebooks side by side before committing.",
+  "publisher": "Jdinis8",
+  "version": "1.2.0",
+  "license": "MIT",
+  "repository": {"type":"git","url":"https://github.com/Jdinis8/MmaDiff.git"},
+  "engines": {"vscode":"^1.85.0"},
+  "categories": ["SCM Providers"],
+  "extensionDependencies": ["vscode.git"],
+  "main": "./extension.js",
+  "capabilities": {"untrustedWorkspaces":{"supported":false}},
+  "contributes": {
+    "commands": [
+      {"command":"mmadiff.staged","title":"Review Staged Notebook","category":"MmaDiff"},
+      {"command":"mmadiff.working","title":"Review Unstaged Notebook","category":"MmaDiff"}
+    ],
+    "menus": {
+      "scm/resourceState/context": [
+        {"command":"mmadiff.staged","when":"scmProvider == git && scmResourceGroup == index && resourceExtname == .nb","group":"navigation@1"},
+        {"command":"mmadiff.working","when":"scmProvider == git && (scmResourceGroup == workingTree || scmResourceGroup == untracked) && resourceExtname == .nb","group":"navigation@1"}
+      ]
+    },
+    "configuration": {
+      "title":"MmaDiff",
+      "properties":{
+        "mmadiff.pythonPath":{"type":"string","default":"","scope":"machine","description":"Python 3.10+ executable. Defaults to python3 or python on Windows."},
+        "mmadiff.showOutputs":{"type":"boolean","default":false,"description":"Include saved notebook results when opening a new preview."}
+      }
+    }
+  }
+}

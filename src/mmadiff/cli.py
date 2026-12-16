@@ -10,7 +10,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from . import __version__, repository
-from .changes import capture, section_blocks
+from .changes import capture, compare, section_blocks
 from .notebook import NotebookError, parse_notebook, read_notebook
 from .preferences import preferences
 from .render import diff_blocks
@@ -55,8 +55,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--working", action="store_true", help="Review unstaged changes to tracked notebooks"
     )
     diff.add_argument("--file", help="Limit review to one notebook path")
-    diff.add_argument("--section", help="Match a heading and its subsections")
-    diff.add_argument("--stat", action="store_true", help="Only show cell counts per notebook")
+    pair = commands.add_parser("compare", help="Compare two saved notebooks without Git")
+    pair.add_argument("before", type=Path)
+    pair.add_argument("after", type=Path)
+    for command in (diff, pair):
+        command.add_argument("--section", help="Match a heading and its subsections")
+        command.add_argument(
+            "--stat", action="store_true", help="Only show cell counts per notebook"
+        )
     init = commands.add_parser(
         "init", help="Enable Git diffs locally or install the GitHub workflow"
     )
@@ -77,7 +83,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     convert.add_argument("--report", action="store_true", help="Write a JSON report to stderr")
     textconv = commands.add_parser("textconv", help="Print a plain-text view for Git diffs")
     textconv.add_argument("notebook", help="Path supplied by Git")
-    for command in (convert, mirror, textconv, diff):
+    for command in (convert, mirror, textconv, diff, pair):
         command.add_argument(
             "--raw", action="store_true", help="Show source for unsupported cells and graphics"
         )
@@ -127,6 +133,14 @@ def main(argv: Sequence[str] | None = None) -> int:
                 options["include_outputs"] = False
             if args.no_fingerprints:
                 options["fingerprints"] = False
+            if args.command == "compare":
+                if args.section is not None and not args.section.strip():
+                    pair.error("--section expects a heading")
+                for line in compare(
+                    args.before, args.after, options=options, section=args.section, stat=args.stat
+                ):
+                    sys.stdout.buffer.write(line.encode("utf-8"))
+                return 0
             if args.command == "sync":
                 changed = sync(output=args.output_dir, exclude=args.exclude, **options)
                 print(f"Generated files changed: {changed}")

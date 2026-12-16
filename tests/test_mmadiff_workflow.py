@@ -283,3 +283,45 @@ class PublishTests(unittest.TestCase):
         self.save("Invalid")
         self.assertIn("other.nb", self.publish(success=False))
         self.assertEqual(self.remote_git("rev-parse", "MmaDiff"), before)
+
+    def test_delete_only_matching_disposable_mirror(self):
+        self.publish()
+        self.git("checkout", "-qb", "topic/one")
+        self.save("Topic")
+        self.publish()
+
+        def deleted(name, kind="branch"):
+            env = dict(
+                os.environ,
+                MODE="sync",
+                GITHUB_EVENT_NAME="delete",
+                DEFAULT_BRANCH="main",
+                DELETED_REF=name,
+                DELETED_TYPE=kind,
+                GITHUB_ACTION_PATH=str(ROOT),
+            )
+            subprocess.run(
+                ["bash", ROOT / "scripts/action.sh"],
+                env=env,
+                cwd=self.repo,
+                check=True,
+                capture_output=True,
+            )
+
+        def exists():
+            return self.remote_git("branch", "--list", "mmadiff/topic/one")
+
+        deleted("topic/one")
+        self.assertTrue(exists())
+        self.git("push", "-q", "origin", "--delete", "topic/one")
+        deleted("topic/one", "tag")
+        self.assertTrue(exists())
+        deleted("topic/one")
+        self.assertFalse(exists())
+        deleted("topic/one")
+        deleted("main")
+        deleted("MmaDiff")
+        self.assertTrue(self.remote_git("branch", "--list", "MmaDiff"))
+        self.git("push", "-q", "origin", "HEAD:refs/heads/mmadiff/topic/one")
+        deleted("topic/one")
+        self.assertTrue(exists())

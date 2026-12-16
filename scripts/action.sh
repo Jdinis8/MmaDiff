@@ -15,6 +15,9 @@ case "$MODE" in
       fail "Review requires actions/checkout with fetch-depth: 0."
     ;;
   sync)
+    if [[ "$GITHUB_EVENT_NAME" == delete ]]; then
+      exec bash "$GITHUB_ACTION_PATH/scripts/cleanup.sh"
+    fi
     case "$GITHUB_EVENT_NAME" in
       push|workflow_dispatch) ;;
       *) fail "Sync requires a push or workflow_dispatch event." ;;

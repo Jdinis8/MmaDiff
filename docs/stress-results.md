@@ -1,5 +1,11 @@
 # Notebook stress tests
 
+## v1.2.0 · xAct
+
+All 546 distinct notebooks passed conversion and insertion checks on Linux with
+Python 3.10. Both text exports and Git diff renderings matched the baseline
+for every notebook.
+
 ## v1.0.0 · xAct
 
 All 546 distinct notebooks passed conversion and insertion tests on Linux
