@@ -18,14 +18,14 @@ async function run() {
     const name = 'equations α.nb';
     const staged = 'MmaDiff: Review Staged Notebook';
     const working = 'MmaDiff: Review Unstaged Notebook';
-    async function open(row, command, expected, other) {
+    async function open(row, command, expected, other, filename = name) {
       await row.click({button: 'right'});
       const item = menu.getByText(command, {exact:true});
       await item.waitFor();
       if (other) assert.equal(await menu.getByText(other, {exact:true}).count(), 0);
       await item.click();
-      await page.locator('.tabs-container .tab').filter({hasText:name}).filter({hasText:expected}).first().waitFor();
-      console.log('Opened ' + expected);
+      await page.locator('.tabs-container .tab').filter({hasText:filename}).filter({hasText:expected}).first().waitFor();
+      console.log('Opened ' + filename + ' ' + expected);
       await page.keyboard.press('Control+w');
     }
     try {
@@ -36,6 +36,7 @@ async function run() {
       await changes.nth(1).waitFor();
       await open(changes.first(), staged, 'HEAD ↔ Index', working);
       await open(changes.nth(1), working, 'Index ↔ Saved', staged);
+      await open(sidebar.getByText('another.nb', {exact:true}), working, 'Index ↔ Saved', staged, 'another.nb');
       await page.keyboard.press('Control+Shift+e');
       await sidebar.locator('.explorer-folders-view').waitFor();
       const file = sidebar.getByText(name, {exact:true});
