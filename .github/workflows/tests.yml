@@ -56,8 +56,12 @@ jobs:
       - run: python -m build --wheel && python scripts/build_vsix.py
       - name: Test staged and unstaged previews in VS Code
         run: |
-          curl -fsSL --retry 3 https://update.code.visualstudio.com/latest/linux-x64/stable | tar -xz -C "$RUNNER_TEMP"
-          export PATH="$RUNNER_TEMP/VSCode-linux-x64/bin:$PATH"
+          # The packaged build installs Electron's sandbox helper.
+          curl -fsSL --retry 3 https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor > "$RUNNER_TEMP/code.gpg"
+          sudo install -m 644 "$RUNNER_TEMP/code.gpg" /usr/share/keyrings/vscode.gpg
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/vscode.gpg] https://packages.microsoft.com/repos/code stable main" | sudo tee /etc/apt/sources.list.d/vscode.list
+          sudo apt-get update -o Dir::Etc::sourcelist=sources.list.d/vscode.list -o Dir::Etc::sourceparts=-
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y code
           bash scripts/test_editor.sh
       - uses: actions/upload-artifact@v7
         with:
