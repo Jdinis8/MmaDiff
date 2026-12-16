@@ -1,14 +1,17 @@
 # MmaDiff for VS Code
 
-## Install or update
+Compare saved Mathematica notebooks and review exactly which inputs you staged.
+No Mathematica installation or separate MmaDiff CLI is required.
 
-1. Install Git and Python 3.10+ if needed.
-2. Open **Extensions** in VS Code.
-3. Search for `@id:Jdinis8.mmadiff`.
-4. Click **Install** or **Update**.
+![A notebook diff with edits to Keplerian orbits](https://raw.githubusercontent.com/Jdinis8/MmaDiff/main/docs/preview.png)
 
-For manual installation, download the VSIX from [GitHub Releases](https://github.com/Jdinis8/MmaDiff/releases/latest)
-and run **Extensions: Install from VSIX...**.
+## Compare two notebooks
+
+1. Select two `.nb` files in Explorer.
+2. Right-click and choose **MmaDiff: Compare Two Notebooks**.
+
+Or press **F1** and run the same command to choose files outside a repository.
+Requires Python 3.10+.
 
 ## Review changes
 
@@ -22,7 +25,14 @@ and run **Extensions: Install from VSIX...**.
 | Review Unstaged Notebook | Saved edits since staging |
 | Review Staged Notebook | What your next commit includes |
 
-Run the command again after saving or staging. Previews are read-only.
+Previews are read-only and refresh when you save or stage. A staged preview
+shows only what Git has staged. Saved outputs are hidden by default.
+
+## Manual installation
+
+1. Download the VSIX from [GitHub Releases](https://github.com/Jdinis8/MmaDiff/releases/latest).
+2. Press **F1** and run **Extensions: Install from VSIX...**
+3. Select the file.
 
 ## Quick fixes
 

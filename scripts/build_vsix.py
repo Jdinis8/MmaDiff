@@ -13,11 +13,11 @@ MANIFEST = """<?xml version="1.0" encoding="utf-8"?>
     <Identity Language="en-US" Id="mmadiff" Version="{version}" Publisher="Jdinis8"/>
     <DisplayName>MmaDiff</DisplayName>
     <Description xml:space="preserve">{description}</Description>
+    <Tags>{keywords}</Tags>
     <Categories>SCM Providers</Categories>
     <GalleryFlags>Public</GalleryFlags>
     <Properties>
       <Property Id="Microsoft.VisualStudio.Code.Engine" Value="{engine}"/>
-      <Property Id="Microsoft.VisualStudio.Code.ExtensionDependencies" Value="vscode.git"/>
     </Properties>
     <Icon>extension/{icon}</Icon>
     <License>extension/LICENSE.txt</License>
@@ -57,6 +57,7 @@ def main():
                 description=meta["description"],
                 engine=meta["engines"]["vscode"],
                 icon=meta["icon"],
+                keywords=",".join(meta["keywords"]),
             ),
         )
         package.writestr(
