@@ -26,7 +26,13 @@ exports.run = async function () {
     assert(docs.some(doc => doc.getText().includes(b + ' + 2')));
     assert.strictEqual(vscode.workspace.fs.isWritableFileSystem('mmadiff') === true, false);
     const saved = fs.readFileSync(uri.fsPath, 'utf8');
-    if (command === 'working') {
+    if (command === 'staged') {
+      const index = docs.find(doc => doc.getText().includes('3 + 2'));
+      fs.writeFileSync(uri.fsPath, saved.replace('{"4",', '{"8",'));
+      await api.repositories[0].status();
+      assert(index.getText().includes('3 + 2'));
+      fs.writeFileSync(uri.fsPath, saved);
+    } else {
       const right = docs.find(doc => doc.getText().includes('4 + 2'));
       fs.writeFileSync(uri.fsPath + '.new', saved.replace('{"4",', '{"7",'));
       fs.renameSync(uri.fsPath + '.new', uri.fsPath);

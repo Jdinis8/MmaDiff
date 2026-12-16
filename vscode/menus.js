@@ -58,7 +58,11 @@ async function run() {
       await editor.locator('.tab').filter({hasText:'Orbit.nb'}).filter({hasText:'Revised.nb'}).first().waitFor();
       await page.keyboard.press('Control+b');
       await editor.locator('.monaco-diff-editor .line-insert').first().waitFor();
-      await editor.screenshot({path:process.env.MMADIFF_SCREENSHOT, animations:'disabled'});
+      const bounds = await editor.boundingBox();
+      await page.screenshot({
+        path: process.env.MMADIFF_SCREENSHOT, animations: 'disabled',
+        clip: {...bounds, height: Math.min(bounds.height, 340)}
+      });
     } catch (error) {
       console.error((await page.locator('body').innerText()).slice(-2000));
       throw error;

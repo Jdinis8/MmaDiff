@@ -75,3 +75,25 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(self.preview()["right"], "")
         self.git("add", "-u")
         self.assertEqual(self.preview("staged")["right"], "")
+
+
+class SavedPairTests(unittest.TestCase):
+    def test_compare_outside_git(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths = [root / "α old.nb", root / "new.nb"]
+            for number, path in enumerate(paths):
+                path.write_text(
+                    f'Notebook[{{Cell["a = {number}", "Input"], Cell["result", "Output"]}}]',
+                    encoding="utf-8",
+                )
+            for outputs in ("true", "false"):
+                raw = subprocess.check_output(
+                    [sys.executable, "-I", PREVIEW, "compare", outputs, *paths], cwd=root
+                )
+                result = json.loads(raw)
+                self.assertEqual(result["before"], paths[0].name)
+                self.assertIn("a = 0", result["left"])
+                self.assertIn("a = 1", result["right"])
+                self.assertEqual("result" in result["right"], outputs == "true")
+            self.assertEqual(set(root.iterdir()), set(paths))
