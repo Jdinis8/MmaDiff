@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0
+
+- Compare two files without Git using `mmadiff compare old.nb new.nb`.
+- Review staged and unstaged notebooks side by side with the VS Code extension.
+- Clean up generated feature branch mirrors on deletion in the updated workflow.
+- Use the stable `@v1` Action in setup examples.
+
 ## 1.1.0
 
 - Use one GitHub Action for `sync` on branch pushes and `review` on pull requests.

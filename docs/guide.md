@@ -43,7 +43,7 @@ The [quick start](../README.md#github-setup) assumes your default branch is
 `main`. Substitute its name if needed. The Action runs on Linux with Bash,
 Git and Python 3.10+ and installs MmaDiff in a temporary virtual environment.
 Use `actions/setup-python` first on runners without a suitable Python.
-The examples follow `@main`. Pin the Action to a reviewed commit containing
+The examples follow `@v1`. Pin the Action to a reviewed commit containing
 both modes for reproducible runs.
 
 | Action input | Default | Purpose |
@@ -59,6 +59,12 @@ branch names for MmaDiff. Sync ignores its own generated branches and skips
 stale checkouts. For frequent pushes, use the copyable workflow below with
 per-branch concurrency.
 
+Starting in v1.2, the copyable workflow listens for branch deletion. It removes
+the corresponding `mmadiff/<branch>` mirror only if the source is still absent
+at the last check and the tip matches the generated commit for that branch.
+It preserves `MmaDiff`. Refresh older workflow copies to opt in. The delete
+step uses the v1 Action independently of the converter pin.
+
 ### Copyable workflow
 
 To install the configurable all-branch workflow from the repository root,
@@ -66,7 +72,7 @@ run the following once instead of adding the quick start.
 
 ```sh
 mkdir -p .github/workflows
-curl -fsSL https://raw.githubusercontent.com/Jdinis8/MmaDiff/main/.github/workflows/mmadiff.yml -o .github/workflows/mmadiff.yml
+curl -fsSL https://raw.githubusercontent.com/Jdinis8/MmaDiff/v1/.github/workflows/mmadiff.yml -o .github/workflows/mmadiff.yml
 git add .github/workflows/mmadiff.yml
 git commit -m "Enable notebook diffs"
 git push
@@ -90,7 +96,7 @@ to apply it without editing a notebook.
 | `MMADIFF_EXCLUDE` | empty | Skip repository-relative paths or globs, one per line, e.g. `archive/*`. |
 | `MMADIFF_OUTPUTS` | unset | Set to `true` to include results in text exports or `false` to omit results and diagnostics. |
 | `MMADIFF_FINGERPRINTS` | `true` | Set to `false` for full graphics source instead of compact hashes. |
-| `MMADIFF_REF` | `main` | MmaDiff version installed by other repositories. Use a reviewed commit ID to pin the converter. |
+| `MMADIFF_REF` | `v1` | MmaDiff version installed by other repositories. Use a reviewed commit ID to pin the converter. |
 
 The default branch publishes to `MmaDiff`. Other branches have independent
 histories, e.g. `topic/orbits` publishes to `mmadiff/topic/orbits`. Reserve
@@ -134,7 +140,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: Jdinis8/MmaDiff@main
+      - uses: Jdinis8/MmaDiff@v1
         with:
           mode: review
 ```
@@ -147,7 +153,7 @@ kept for seven days.
 
 For the configurable version, copy [notebooks.yml](../.github/workflows/notebooks.yml)
 to `.github/workflows/notebooks.yml`. It uses the same output, fingerprint and
-exclusion variables. The external action follows `Jdinis8/MmaDiff@main`;
+exclusion variables. The external action follows `Jdinis8/MmaDiff@v1`;
 you can pin its `uses` line to a reviewed commit. Keep the full checkout
 history so Git can find the merge base.
 
@@ -381,3 +387,12 @@ structural delimiters and treats cell expressions as source text. It does
 not validate Wolfram Language semantics or run any code from the notebook.
 
 See the [stress-test results](stress-results.md) to repeat the checks on local notebooks.
+
+
+## Compare two files
+
+Run `mmadiff compare old.nb new.nb` anywhere, including outside a Git repository.
+Add `--stat` for counts, `--section "Gravity"` to narrow the review or
+`--no-outputs` to ignore saved results. Both files stay unchanged.
+
+For a side-by-side Git review before committing, use the [VS Code extension](../vscode/README.md).

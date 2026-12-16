@@ -44,3 +44,27 @@ jobs:
           name: python-distributions
           path: dist/*
           if-no-files-found: error
+  editor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install build
+      - run: python -m build --wheel && python scripts/build_vsix.py
+      - name: Test staged and unstaged previews in VS Code
+        run: |
+          # The packaged build installs Electron's sandbox helper.
+          curl -fsSL --retry 3 https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor > "$RUNNER_TEMP/code.gpg"
+          sudo install -m 644 "$RUNNER_TEMP/code.gpg" /usr/share/keyrings/vscode.gpg
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/vscode.gpg] https://packages.microsoft.com/repos/code stable main" | sudo tee /etc/apt/sources.list.d/vscode.list
+          sudo apt-get update -o Dir::Etc::sourcelist=sources.list.d/vscode.list -o Dir::Etc::sourceparts=-
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y code
+          bash scripts/test_editor.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vscode-extension
+          path: dist/*.vsix
+          if-no-files-found: error

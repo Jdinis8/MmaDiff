@@ -11,18 +11,21 @@ on:
       - "action.yml"
       - "scripts/action.sh"
       - "scripts/sync.sh"
+      - "scripts/cleanup.sh"
+  delete:
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: mmadiff-${{ github.ref }}
+  group: mmadiff-${{ github.event_name == 'delete' && github.event.ref || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   sync:
     if: >-
+      (github.event_name != 'delete' || github.event.ref_type == 'branch') &&
       github.ref_type == 'branch' && !github.event.deleted &&
       github.ref_name != 'MmaDiff' && !startsWith(github.ref_name, 'mmadiff/') &&
       vars.MMADIFF_SYNC != 'false'
@@ -32,7 +35,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.ref }}
+      - uses: Jdinis8/MmaDiff@v1
+        if: github.event_name == 'delete' && github.repository != 'Jdinis8/MmaDiff'
+        with:
+          mode: sync
       - uses: actions/setup-python@v5
+        if: github.event_name != 'delete'
         with:
           python-version: "3.13"
       - uses: ./
@@ -45,12 +53,12 @@ jobs:
           fingerprints: ${{ vars.MMADIFF_FINGERPRINTS }}
       # Standalone copies also support pins to releases predating sync mode.
       - name: Install pinned converter
-        if: github.repository != 'Jdinis8/MmaDiff'
+        if: github.repository != 'Jdinis8/MmaDiff' && github.event_name != 'delete'
         env:
-          MMADIFF_REF: ${{ vars.MMADIFF_REF || 'main' }}
+          MMADIFF_REF: ${{ vars.MMADIFF_REF || 'v1' }}
         run: python -m pip install "git+https://github.com/Jdinis8/MmaDiff.git@$MMADIFF_REF"
       - name: Publish notebook history
-        if: github.repository != 'Jdinis8/MmaDiff'
+        if: github.repository != 'Jdinis8/MmaDiff' && github.event_name != 'delete'
         shell: bash
         env:
           MMADIFF_OUTPUT_DIR: ${{ vars.MMADIFF_OUTPUT_DIR }}

@@ -5,7 +5,7 @@ branding:
   color: purple
 inputs:
   mode:
-    description: "review for pull requests, sync for branch pushes or manual runs."
+    description: "review for pull requests, sync for branch pushes, deletions or manual runs."
     default: review
   include-outputs:
     description: Include saved results. Defaults to on for review and off for sync, subject to notebook preferences.
@@ -29,6 +29,8 @@ runs:
         BASE_SHA: ${{ github.event.pull_request.base.sha }}
         HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        DELETED_TYPE: ${{ github.event.ref_type }}
+        DELETED_REF: ${{ github.event.ref }}
         DELETED: ${{ github.event.deleted }}
         MMADIFF_OUTPUT_DIR: ${{ inputs.output-dir }}
         MMADIFF_EXCLUDE: ${{ inputs.exclude }}

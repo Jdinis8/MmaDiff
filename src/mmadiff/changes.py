@@ -7,10 +7,11 @@ import subprocess
 import tempfile
 from bisect import bisect_left
 from collections import Counter, defaultdict, deque
-from difflib import SequenceMatcher
+from difflib import SequenceMatcher, unified_diff
 from pathlib import Path
 
-from .render import HEADINGS
+from .notebook import read_notebook
+from .render import HEADINGS, diff_blocks
 from .sync import TEXT_MARKER
 
 SECTION_PATTERN = r"^(\[(" + "|".join(HEADINGS) + r")\] .*)$"
@@ -231,3 +232,31 @@ def write_review(command, stream, *, notebooks=False, stat=False, section=None):
             if process.wait():
                 raise subprocess.CalledProcessError(process.returncode, command)
     return wrote
+
+
+def compare(before, after, *, options, section=None, stat=False):
+    """Review two saved notebooks without requiring a repository or Git."""
+
+    def view(path):
+        try:
+            blocks = diff_blocks(read_notebook(path), **options)
+            if section:
+                blocks = section_blocks(blocks, section)
+            return [b.removeprefix("\n").removesuffix("\n") for b in blocks]
+        except ValueError as exc:
+            raise ValueError(f"{path}: {exc}") from exc
+
+    old, new = view(before), view(after)
+    if old == new:
+        yield "No notebook changes in the selected view.\n"
+        return
+    notes = _summary(old, new)
+    if stat:
+        yield next(notes, "Cell order changed.\n")
+        return
+    yield from notes
+
+    def lines(cells):
+        return ("\n\n".join(cells) + "\n").splitlines(keepends=True) if cells else []
+
+    yield from unified_diff(lines(old), lines(new), str(before), str(after))
