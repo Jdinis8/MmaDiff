@@ -1,0 +1,7 @@
+[Title] A saved graphic
+
+[Text]
+The word "Cell[ ]" here is just text.
+
+[Input]
+Graphics[Circle[]]
