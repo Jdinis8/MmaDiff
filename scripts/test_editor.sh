@@ -5,6 +5,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 vers=$(python -c 'import json; print(json.load(open("vscode/package.json"))["version"])')
 unzip -q "dist/mmadiff-$vers.vsix" -d "$tmp"
+# VS Code accepts private packages locally, so verify visibility separately.
+grep -Fq '<GalleryFlags>Public</GalleryFlags>' "$tmp/extension.vsixmanifest"
 git init -q "$tmp/demo"
 cd "$tmp/demo"
 git config user.name Test

@@ -14,6 +14,7 @@ MANIFEST = """<?xml version="1.0" encoding="utf-8"?>
     <DisplayName>MmaDiff</DisplayName>
     <Description xml:space="preserve">{description}</Description>
     <Categories>SCM Providers</Categories>
+    <GalleryFlags>Public</GalleryFlags>
     <Properties>
       <Property Id="Microsoft.VisualStudio.Code.Engine" Value="{engine}"/>
       <Property Id="Microsoft.VisualStudio.Code.ExtensionDependencies" Value="vscode.git"/>

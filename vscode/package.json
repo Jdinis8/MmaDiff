@@ -4,7 +4,7 @@
   "icon": "icon.png",
   "description": "Review staged and unstaged Mathematica notebooks side by side before committing.",
   "publisher": "Jdinis8",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "license": "MIT",
   "repository": {"type":"git","url":"https://github.com/Jdinis8/MmaDiff.git"},
   "engines": {"vscode":"^1.85.0"},
