@@ -53,6 +53,14 @@ class EditorTests(unittest.TestCase):
         self.assertIn("result", self.preview(outputs="true")["right"])
         self.assertEqual(before, (self.git("write-tree"), self.file.read_bytes()))
 
+    def test_unchanged_selection_never_opens_a_different_notebook(self):
+        self.git("add", ".")
+        self.git("commit", "-qm", "start")
+        (self.root / "other.nb").write_bytes(self.file.read_bytes())
+        self.git("add", "other.nb")
+        self.assertIsNone(self.preview("staged"))
+        self.assertIsNone(self.preview())
+
     def test_new_renamed_and_deleted(self):
         self.assertEqual(self.preview()["left"], "")
         self.git("add", ".")
